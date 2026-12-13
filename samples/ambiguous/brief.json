@@ -1,0 +1,186 @@
+{
+  "request": {
+    "role": "Security Engineer",
+    "location": "San Francisco",
+    "country": "us",
+    "level": "",
+    "mode": "",
+    "currency": "USD",
+    "review": false
+  },
+  "summary": "The search found 3 matching Security Engineer listings in San Francisco across 2 employers. 2 included comparable pay.",
+  "insights": [
+    {
+      "finding": "3 unique listings across 2 employers. Leading employers: OpenAI (2), Notion (1).",
+      "confidence": "Low",
+      "count": 3,
+      "evidence": [
+        "c7ac8c42-5718-492b-9e6e-bb6a05ee917a",
+        "f2d8ed04-3c2f-4298-832b-dda7e1644c1b",
+        "06e1d3a8-2706-4ed9-9fe6-8b69607de18e"
+      ]
+    },
+    {
+      "finding": "1 published in the past 14 days.",
+      "confidence": "Low",
+      "count": 1,
+      "evidence": [
+        "c7ac8c42-5718-492b-9e6e-bb6a05ee917a"
+      ]
+    },
+    {
+      "finding": "2/3 with comparable disclosed pay (67%). Median USD 396,000. Middle 50%: USD 396,000–396,000 per year.",
+      "confidence": "Low",
+      "count": 2,
+      "evidence": [
+        "c7ac8c42-5718-492b-9e6e-bb6a05ee917a",
+        "f2d8ed04-3c2f-4298-832b-dda7e1644c1b"
+      ]
+    },
+    {
+      "finding": "AI systems appears in 2 of 3 listings.",
+      "confidence": "Low",
+      "count": 2,
+      "evidence": [
+        "c7ac8c42-5718-492b-9e6e-bb6a05ee917a",
+        "f2d8ed04-3c2f-4298-832b-dda7e1644c1b"
+      ]
+    },
+    {
+      "finding": "API appears in 2 of 3 listings.",
+      "confidence": "Low",
+      "count": 2,
+      "evidence": [
+        "c7ac8c42-5718-492b-9e6e-bb6a05ee917a",
+        "f2d8ed04-3c2f-4298-832b-dda7e1644c1b"
+      ]
+    },
+    {
+      "finding": "Incident response appears in 2 of 3 listings.",
+      "confidence": "Low",
+      "count": 2,
+      "evidence": [
+        "c7ac8c42-5718-492b-9e6e-bb6a05ee917a",
+        "06e1d3a8-2706-4ed9-9fe6-8b69607de18e"
+      ]
+    },
+    {
+      "finding": "Telemetry appears in 2 of 3 listings.",
+      "confidence": "Low",
+      "count": 2,
+      "evidence": [
+        "c7ac8c42-5718-492b-9e6e-bb6a05ee917a",
+        "06e1d3a8-2706-4ed9-9fe6-8b69607de18e"
+      ]
+    },
+    {
+      "finding": "Cryptography appears in 1 of 3 listings.",
+      "confidence": "Low",
+      "count": 1,
+      "evidence": [
+        "c7ac8c42-5718-492b-9e6e-bb6a05ee917a"
+      ]
+    }
+  ],
+  "recommendations": {
+    "title": "Security Engineer",
+    "salary_band": "Validate pay with recruiters before publishing.",
+    "skills": [
+      "AI systems",
+      "API",
+      "Incident response",
+      "Telemetry",
+      "Cryptography"
+    ]
+  },
+  "outlook": {
+    "rating": "Competitive",
+    "reason": "Insufficient evidence to infer scarcity. Neutral planning assumption."
+  },
+  "run_notes": [
+    "As of 2026-12-13.",
+    "Initial request: Engineer, California",
+    "Which specific role? For example, Software Engineer or Civil Engineer. → Security Engineer",
+    "Which city or region? For statewide coverage, enter e.g. All Texas. → San Francisco",
+    "Sources: openai, notion, ramp, replit, linear, posthog",
+    "Model tool call 1: Security Engineer, San Francisco, 30 days → 1 matches, 1 unique total.",
+    "Model tool call 2: Security Engineer, San Francisco, 60 days → 2 matches, 2 unique total.",
+    "Model tool call 3: Security Engineer, San Francisco, 120 days → 3 matches, 3 unique total.",
+    "Annual range midpoints, 2,080 hours/year, no FX conversion. Coverage excludes unusable pay.",
+    "Posting counts proxy demand only. This sample cannot measure candidate supply.",
+    "Below target of 10 after 2 broadening rounds. Treat as directional.",
+    "Below target of 10 after 2 broadening rounds. Treat as directional."
+  ],
+  "evidence": [
+    {
+      "id": "c7ac8c42-5718-492b-9e6e-bb6a05ee917a",
+      "title": "Security Engineer, Host Assurance",
+      "company": "OpenAI",
+      "location": "San Francisco, California, United States",
+      "posted": "2026-12-10",
+      "link": "https://jobs.ashbyhq.com/openai/c7ac8c42-5718-492b-9e6e-bb6a05ee917a",
+      "source": "Ashby",
+      "text": "",
+      "annual": 396000.0,
+      "pay_note": "USD 347000-445000 / 1 YEAR",
+      "skills": [
+        "AI systems",
+        "API",
+        "Cryptography",
+        "Host assurance",
+        "Host attestation",
+        "Incident response",
+        "Low-level platform security",
+        "Secure boot",
+        "Telemetry",
+        "Trust mechanisms"
+      ]
+    },
+    {
+      "id": "f2d8ed04-3c2f-4298-832b-dda7e1644c1b",
+      "title": "Enterprise Security Engineer, Vulnerability Management",
+      "company": "OpenAI",
+      "location": "San Francisco, California, United States",
+      "posted": "2026-10-15",
+      "link": "https://jobs.ashbyhq.com/openai/f2d8ed04-3c2f-4298-832b-dda7e1644c1b",
+      "source": "Ashby",
+      "text": "",
+      "annual": 396000.0,
+      "pay_note": "USD 347000-445000 / 1 YEAR",
+      "skills": [
+        "AI systems",
+        "API",
+        "Vulnerability management"
+      ]
+    },
+    {
+      "id": "06e1d3a8-2706-4ed9-9fe6-8b69607de18e",
+      "title": "Security Engineer, Detection and Response",
+      "company": "Notion",
+      "location": "San Francisco, California, California, United States",
+      "posted": "2026-09-28",
+      "link": "https://jobs.ashbyhq.com/notion/06e1d3a8-2706-4ed9-9fe6-8b69607de18e",
+      "source": "Ashby",
+      "text": "",
+      "annual": null,
+      "pay_note": "Missing or incomplete range",
+      "skills": [
+        "AWS",
+        "Adversary emulation",
+        "Azure",
+        "Detection and response",
+        "EDR",
+        "GCP",
+        "Incident response",
+        "Kubernetes",
+        "LLM",
+        "Python",
+        "SIEM",
+        "SOAR",
+        "SQL",
+        "Security operations",
+        "Telemetry"
+      ]
+    }
+  ]
+}
