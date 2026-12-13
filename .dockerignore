@@ -7,3 +7,5 @@
 !samples/
 !samples/*/
 !samples/*/brief.json
+!walkthrough/
+!walkthrough/*

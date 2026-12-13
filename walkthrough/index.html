@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scout | Talent market walkthrough</title>
+<meta name="description" content="Watch Scout clarify a hiring request and trace a salary recommendation back to live job listings.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1a2d;color:#f3f7fa;font:16px/1.5 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:clamp(16px,3vw,40px)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header{border-bottom:1px solid #304358;padding-bottom:18px}strong{color:#82e6cb;font-size:24px}a{color:#86ead0;text-underline-offset:4px}h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.035em;margin:24px 0 4px}p,footer{color:#bcccdc;font-size:14px}p{margin:0 0 20px}video{display:block;background:#11253b;width:100%;aspect-ratio:16/9;border-radius:12px;box-shadow:0 15px 42px #0004}nav{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}button{border:1px solid #41536a;background:#172b42;border-radius:8px;color:white;font:inherit;font-size:14px;cursor:pointer;padding:9px 14px}button:hover,button:focus{border-color:#75d7ba}time{color:#82e6cb;margin-right:7px}footer{border-top:1px solid #304358;padding:18px 0}
+</style>
+</head>
+<body>
+<main>
+<header><strong>◎ Scout</strong><a href="/">Try the live app →</a></header>
+<h1>From hiring request to market brief</h1>
+<p>2 min 21 sec · Recorded on Railway · Synthetic narration · English captions</p>
+<video controls playsinline preload="metadata" poster="/walkthrough/poster.png" aria-label="Scout product and code walkthrough">
+<source src="/walkthrough/scout.mp4" type="video/mp4">
+<track label="English" kind="captions" srclang="en" src="/walkthrough/scout.vtt">
+</video>
+<nav aria-label="Jump to chapter"></nav>
+<footer><span>This run used keyword matching because no hosted model key was configured.</span>
+<a href="/walkthrough/scout.mp4" download="Scout-Live-Demo.mp4">Download MP4</a>
+<a href="https://github.com/Dinesh-design786/SCOUT_AI">View code</a></footer>
+</main>
+<script>
+const video=document.querySelector("video");
+for(const [start,title] of [[0, "Pay evidence"], [20, "Live request"], [51, "LangGraph"], [84, "Tool calling"], [106, "Results"]]){
+ const button=document.createElement("button");
+ button.innerHTML="<time>"+Math.floor(start/60)+":"+String(start%60).padStart(2,"0")+"</time>"+title;
+ button.onclick=()=>{video.currentTime=start;video.play()};
+ document.querySelector("nav").append(button)
+}
+</script>
+</body></html>

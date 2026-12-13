@@ -8,6 +8,7 @@ __pycache__/
 .ruff_cache/
 tmp/
 *.mp4
+!walkthrough/scout.mp4
 *.zip
 *.webm
 runs/

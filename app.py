@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
@@ -18,6 +19,11 @@ app = FastAPI(title="Scout")
 model = model_client()
 graph = build(model)
 ROOT = Path(__file__).parent
+app.mount(
+    "/walkthrough",
+    StaticFiles(directory=ROOT / "walkthrough", html=True),
+    name="walkthrough",
+)
 gate = Lock()
 starts = deque()
 paused = {}

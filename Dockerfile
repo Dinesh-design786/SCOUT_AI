@@ -6,5 +6,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py index.html ./
 COPY scout/ scout/
 COPY samples/ samples/
+COPY walkthrough/ walkthrough/
 USER 10001
 CMD ["sh", "-c", "exec uvicorn app:app --host 0.0.0.0 --port \"$PORT\" --workers 1"]

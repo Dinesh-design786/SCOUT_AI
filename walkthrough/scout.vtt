@@ -1,0 +1,106 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.535
+Can a recruiter trust a salary range if every usable figure comes from one employer?
+
+00:00:04.535 --> 00:00:09.123
+Scout turns a hiring request into a brief that lets the recruiter check the evidence.
+
+00:00:09.723 --> 00:00:12.243
+This saved example has thirteen listings.
+
+00:00:12.243 --> 00:00:15.004
+Excluding OpenAI leaves no usable salaries.
+
+00:00:15.004 --> 00:00:19.565
+That is a good reason to seek a second source before recommending the band.
+
+00:00:20.165 --> 00:00:22.568
+Let's try a live search on Railway.
+
+00:00:22.568 --> 00:00:25.172
+The request is Engineer in California.
+
+00:00:25.172 --> 00:00:29.243
+Plan review is on, so we can check the query before it runs.
+
+00:00:29.843 --> 00:00:32.816
+Scout asks which kind of engineer and which city.
+
+00:00:32.816 --> 00:00:35.730
+We'll choose Security Engineer in San Francisco.
+
+00:00:35.730 --> 00:00:40.071
+The graph saves the answers and checks whether the request is now clear.
+
+00:00:40.671 --> 00:00:43.146
+The second pause shows the search plan.
+
+00:00:43.146 --> 00:00:46.303
+We'll keep the exact title and approve the search.
+
+00:00:46.303 --> 00:00:50.078
+The date window can widen twice, while the city stays fixed.
+
+00:00:50.678 --> 00:00:52.999
+Here is the actual LangGraph workflow.
+
+00:00:52.999 --> 00:00:55.201
+A clear request skips clarification.
+
+00:00:55.201 --> 00:01:01.210
+A separate conditional edge decides whether to gather more postings or send the results to analysis.
+
+00:01:01.810 --> 00:01:06.223
+The typed state keeps the request, search plan, and deduplicated jobs separate.
+
+00:01:06.223 --> 00:01:11.683
+Append reducers collect notes and results from parallel workers without overwriting another batch.
+
+00:01:12.283 --> 00:01:15.365
+The interrupt returns questions to the browser.
+
+00:01:15.365 --> 00:01:18.575
+A resume command uses the same thread identifier.
+
+00:01:18.575 --> 00:01:23.390
+Since the node restarts, network requests happen only after clarification.
+
+00:01:23.990 --> 00:01:29.266
+With a Gemini or GPT key, the model chooses an approved title through a bound tool.
+
+00:01:29.266 --> 00:01:32.532
+This public run uses the explicit keyword fallback.
+
+00:01:32.532 --> 00:01:35.108
+It still fetches real employer postings.
+
+00:01:35.708 --> 00:01:37.694
+The retry counter stops at two.
+
+00:01:37.694 --> 00:01:41.419
+LangGraph sends groups of eight ads to independent workers.
+
+00:01:41.419 --> 00:01:45.640
+The same path handles two hundred postings and a very small sample.
+
+00:01:46.240 --> 00:01:49.053
+Back in the live brief, notice the pay coverage.
+
+00:01:49.053 --> 00:01:55.828
+Fewer than three comparable salaries means Scout withholds the recommended band, even when it can calculate a median.
+
+00:01:56.428 --> 00:01:59.701
+Expand a finding to inspect the underlying job ads.
+
+00:01:59.701 --> 00:02:03.855
+Run notes record the questions, answers, and each search attempt.
+
+00:02:03.855 --> 00:02:09.205
+A small sample may reflect narrow coverage, so candidate scarcity remains uncertain.
+
+00:02:09.805 --> 00:02:15.780
+The recruiter can download a readable Markdown brief or the structured JSON with evidence identifiers.
+
+00:02:15.780 --> 00:02:20.072
+Both come from the same validated report, so every number can be checked.
