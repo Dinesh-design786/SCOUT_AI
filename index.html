@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Scout · Talent markets</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f5f8;
+      color: #182a40;
+      font:
+        15px/1.55 "Segoe UI",
+        sans-serif;
+    }
+    header {
+      background: #11253b;
+      color: white;
+      padding: 18px 5%;
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+    header strong {
+      font-size: 24px;
+      letter-spacing: -1px;
+    }
+    header span {
+      margin-left: auto;
+      color: #c6d1de;
+      font-size: 13px;
+    }
+    main {
+      margin: 36px auto;
+      width: 92%;
+      max-width: 1260px;
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+    aside,
+    article {
+      background: white;
+      border: 1px solid #dce3ec;
+      border-radius: 16px;
+      padding: 25px;
+      box-shadow: 0 3px 9px #192f4610;
+      min-width: 0;
+    }
+    article {
+      padding: 32px 36px;
+      overflow-wrap: anywhere;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0 0 12px;
+    }
+    h1 {
+      font-size: clamp(25px, 3vw, 35px);
+      line-height: 1.2;
+      letter-spacing: -1px;
+    }
+    h2 {
+      font-size: 20px;
+    }
+    h3 {
+      font-size: 16px;
+      margin-top: 24px;
+    }
+    small,
+    .muted {
+      color: #5e7084;
+    }
+    label,
+    summary {
+      display: block;
+      font-weight: 600;
+      font-size: 14px;
+      margin-top: 16px;
+    }
+    summary {
+      cursor: pointer;
+      color: #096c65;
+      display: list-item;
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    input:not([type="checkbox"]),
+    select {
+      display: block;
+      width: 100%;
+      border: 1px solid #bcc9d6;
+      margin-top: 5px;
+      background: white;
+      color: inherit;
+    }
+    input[type="checkbox"] {
+      accent-color: #08746b;
+    }
+    button {
+      background: #096e64;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      border: 0;
+    }
+    button:hover {
+      background: #07554e;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    form button {
+      width: 100%;
+      margin: 22px 0 12px;
+    }
+    fieldset {
+      padding: 0;
+      border: 0;
+      margin: 0;
+      min-width: 0;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .row button {
+      font-size: 13px;
+      padding: 6px 11px;
+      color: #21465a;
+      background: #eef3f7;
+    }
+    .row b {
+      margin-right: auto;
+      font-size: 11px;
+      letter-spacing: 1.6px;
+      color: #097163;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 22px 0;
+    }
+    .metrics div {
+      background: #f2f6fa;
+      padding: 15px;
+      border-radius: 10px;
+    }
+    .metrics strong {
+      display: block;
+      font-size: 24px;
+    }
+    .ad {
+      border-left: 4px solid #108879;
+      background: #ecf8f5;
+      padding: 16px 20px;
+      border-radius: 5px;
+    }
+    .ad h3 {
+      margin-top: 0;
+    }
+    .ad p {
+      margin: 3px 0;
+    }
+    .line {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 1px solid #e6ebef;
+    }
+    .tag {
+      font-weight: 600;
+      font-size: 12px;
+      color: #805213;
+      background: #fff3d9;
+      padding: 3px 8px;
+      border-radius: 6px;
+      min-width: 68px;
+      text-align: center;
+    }
+    .High {
+      color: #096559;
+      background: #def5ec;
+    }
+    .Medium {
+      color: #245595;
+      background: #e6efff;
+    }
+    .line small {
+      margin-left: auto;
+      white-space: nowrap;
+    }
+    a {
+      color: #076e68;
+    }
+    li {
+      margin: 7px 0;
+    }
+    ul {
+      padding-left: 20px;
+    }
+    #status {
+      margin-top: 16px;
+      color: #156b63;
+    }
+    @media (max-width: 840px) {
+      main {
+        grid-template-columns: 1fr;
+        margin: 16px auto;
+        gap: 16px;
+      }
+      article,
+      aside {
+        padding: 18px;
+      }
+      .metrics div {
+        padding: 9px;
+      }
+      .line {
+        font-size: 14px;
+        gap: 7px;
+      }
+      .metrics strong {
+        font-size: 20px;
+      }
+    }
+  </style>
+  <header>
+    <svg
+      width="34"
+      height="34"
+      viewBox="0 0 40 40"
+      fill="none"
+      stroke="#65e0bd"
+      stroke-width="2"
+    >
+      <circle cx="20" cy="20" r="17" />
+      <circle cx="20" cy="20" r="10" />
+      <path d="M20 20L34 6" />
+      <circle cx="20" cy="20" r="3" fill="#65e0bd" /></svg
+    ><strong>Scout</strong><span>Talent market research</span>
+  </header>
+  <main>
+    <aside>
+      <form id="intake">
+        <fieldset>
+          <h2>Hiring request</h2>
+          <label
+            >Job title<input
+              name="role"
+              maxlength="90"
+              value="Product Manager" /></label
+          ><label
+            >City or region<input
+              name="location"
+              maxlength="90"
+              value="San Francisco"
+          /></label>
+          <label
+            >Country<select name="country">
+              <option value="us">United States</option>
+              <option value="in">India</option>
+              <option value="gb">United Kingdom</option>
+              <option value="de">Germany</option>
+              <option value="ca">Canada</option>
+              <option value="au">Australia</option>
+            </select></label
+          >
+          <details>
+            <summary>Search preferences</summary>
+            <label
+              >Seniority<select name="level">
+                <option value="">Any level</option>
+                <option>Junior</option>
+                <option>Senior</option>
+                <option>Staff</option>
+                <option>Lead</option>
+              </select></label
+            ><label
+              >Work arrangement<select name="mode">
+                <option value="">Any arrangement</option>
+                <option>Remote</option>
+                <option>Hybrid</option>
+                <option value="OnSite">On-site</option>
+              </select></label
+            ><label
+              >Pay currency<select name="currency">
+                <option value="">Local currency</option>
+                <option>USD</option>
+                <option>INR</option>
+                <option>GBP</option>
+                <option>EUR</option>
+                <option>CAD</option>
+                <option>AUD</option>
+              </select></label
+            >
+          </details>
+          <label
+            ><input name="review" type="checkbox" /> Review plan before
+            search</label
+          ><button>Generate brief &nbsp; →</button>
+        </fieldset>
+      </form>
+      <small
+        >Searches public job listings. Coverage varies by location and
+        employer.</small
+      >
+      <div id="status" role="status"></div>
+    </aside>
+    <article id="result" aria-live="polite">Loading example…</article>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      box = $("result"),
+      form = $("intake");
+    const esc = (v) =>
+      String(v)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    let generation = 0;
+    function show(data, sample = false) {
+      const b = data.brief,
+        a = b.recommendations,
+        j = b.evidence;
+      box.innerHTML =
+        '<div class="row"><b>' +
+        (sample ? "SAMPLE BRIEF" : "MARKET BRIEF") +
+        " &nbsp; / &nbsp; " +
+        esc(b.run_notes[0]) +
+        '</b><button id="md">↓ Markdown</button><button id="json">↓ JSON</button></div>' +
+        "<h1>" +
+        esc(a.title) +
+        '</h1><p class="muted">' +
+        esc(b.request.location) +
+        " · " +
+        esc(b.request.country.toUpperCase()) +
+        "</p><p>" +
+        esc(b.summary) +
+        "</p>" +
+        '<div class="metrics">' +
+        ["Listings", "Employers", "Usable pay"]
+          .map(
+            (t, i) =>
+              "<div><small>" +
+              t +
+              "</small><strong>" +
+              [
+                j.length,
+                new Set(j.map((x) => x.company)).size,
+                j.length
+                  ? Math.round(
+                      (j.filter((x) => x.annual).length / j.length) * 100,
+                    ) + "%"
+                  : "—",
+              ][i] +
+              "</strong></div>",
+          )
+          .join("") +
+        "</div>" +
+        '<div class="ad"><h3>Hiring outlook · ' +
+        esc(b.outlook.rating) +
+        "</h3><p>" +
+        esc(b.outlook.reason) +
+        "</p><p><b>Suggested pay</b> &nbsp;" +
+        esc(a.salary_band) +
+        "</p><p><b>Lead skills</b> &nbsp;" +
+        esc(a.skills.join(" · ") || "Verify with hiring manager") +
+        "</p></div>" +
+        "<h3>Market evidence</h3>" +
+        b.insights
+          .map(
+            (x) =>
+              '<div class="line"><span class="tag ' +
+              x.confidence +
+              '">' +
+              x.confidence +
+              "</span>" +
+              esc(x.finding) +
+              "<small>n = " +
+              x.count +
+              "</small></div>",
+          )
+          .join("") +
+        "<details><summary>Run notes &amp; assumptions</summary><ul>" +
+        b.run_notes.map((x) => "<li>" + esc(x) + "</li>").join("") +
+        "</ul></details><details><summary>Source listings (" +
+        j.length +
+        ")</summary><ul>" +
+        j
+          .map(
+            (x) =>
+              '<li><a target="_blank" rel="noopener" href="' +
+              esc(x.link) +
+              '">' +
+              esc(x.company + " · " + x.title) +
+              "</a><br><small>" +
+              esc(x.source + " · " + x.posted + " · " + x.pay_note) +
+              "</small></li>",
+          )
+          .join("") +
+        "</ul></details>";
+      for (const ext of ["md", "json"])
+        $(ext).onclick = () => {
+          let a = document.createElement("a");
+          a.href = URL.createObjectURL(
+            new Blob(
+              [ext === "md" ? data.markdown : JSON.stringify(b, null, 2)],
+              { type: "text/plain" },
+            ),
+          );
+          a.download = "brief." + ext;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        };
+    }
+    async function run(payload, thread = "") {
+      generation++;
+      form.querySelector("fieldset").disabled = true;
+      $("status").textContent = "Research in progress…";
+      box.innerHTML =
+        "<h2>Building your brief…</h2><p>Checking the request, searching listings and validating evidence. Local inference may take a few minutes.</p>";
+      try {
+        const r = await fetch("/runs" + (thread ? "/" + thread : ""), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!r.ok)
+          throw Error(
+            r.status === 409
+              ? "Session expired. Start a new request."
+              : "Request failed. Check your inputs and server logs.",
+          );
+        const d = await r.json(),
+          p = d.pause;
+        if (!p) return show(d);
+        box.innerHTML =
+          '<form id="resume">' +
+          (p.kind === "review"
+            ? "<h2>Review search plan</h2><p>" +
+              esc(p.plan.location) +
+              " · " +
+              p.plan.days +
+              " days · target " +
+              p.plan.target +
+              ' listings</p><label>Titles in priority order, separated by commas<input required name="titles" value="' +
+              esc(p.plan.titles.join(", ")) +
+              '"></label><p>Short samples expand to 60 and 120 days.</p>'
+            : "<h2>Clarify the request</h2>" +
+              Object.entries(p.questions)
+                .map(
+                  ([k, q]) =>
+                    "<label>" +
+                    esc(q) +
+                    '<input required maxlength="90" name="' +
+                    k +
+                    '"></label>',
+                )
+                .join("")) +
+          "<button>Continue search →</button></form>";
+        $("resume").onsubmit = (e) => {
+          e.preventDefault();
+          const v = Object.fromEntries(new FormData(e.target));
+          if (v.titles) v.titles = v.titles.split(",").slice(0, 5);
+          run(v, d.thread);
+        };
+        box.querySelector("input").focus();
+      } catch (e) {
+        box.textContent = e.message;
+      } finally {
+        form.querySelector("fieldset").disabled = false;
+        $("status").textContent = "";
+      }
+    }
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      run({
+        ...Object.fromEntries(new FormData(form)),
+        review: form.elements.review.checked,
+      });
+    };
+    fetch("/sample")
+      .then((r) => r.json())
+      .then((d) => {
+        if (!generation) show(d, true);
+      })
+      .catch(() => {
+        if (!generation) box.textContent = "Enter a hiring request to start.";
+      });
+  </script>
+</html>

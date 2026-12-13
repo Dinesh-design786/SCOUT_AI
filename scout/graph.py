@@ -1,0 +1,227 @@
+import operator
+import os
+from datetime import date
+from typing import Annotated, TypedDict
+
+from dotenv import load_dotenv
+from langchain.tools import tool
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Send, interrupt
+
+from .analysis import extract, report
+from .jobs import CURRENCY, search, words
+from .models import Brief, Job, Plan, Request
+
+load_dotenv()
+
+
+class State(TypedDict, total=False):
+    request: Request
+    today: date
+    questions: dict[str, str]
+    plan: Plan
+    attempt: int
+    jobs: list[Job]
+    analyzed: Annotated[list[Job], operator.add]
+    notes: Annotated[list[str], operator.add]
+    brief: Brief
+
+
+def model_client():
+    if os.getenv("OPENAI_API_KEY"):
+        from langchain_openai import ChatOpenAI
+
+        return ChatOpenAI(
+            model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
+            temperature=0,
+            timeout=45,
+            max_retries=1,
+        )
+    from langchain_ollama import ChatOllama
+
+    return ChatOllama(
+        model=os.getenv("OLLAMA_MODEL", "qwen3:1.7b"),
+        temperature=0,
+        reasoning=False,
+        num_ctx=8192,
+        num_predict=160,
+        client_kwargs={"timeout": 180},
+    )
+
+
+def intake(s):
+    r = s["request"]
+    q = {}
+    vague = {
+        "",
+        "unknown",
+        "anything",
+        "any",
+        "not sure",
+        "idk",
+        "whatever",
+        "unsure",
+        "n a",
+        "no idea",
+        "same",
+        "anywhere",
+    }
+    if " ".join(words(r.role)) in vague | {
+        "engineer",
+        "developer",
+        "manager",
+        "analyst",
+        "designer",
+        "sales",
+        "consultant",
+        "specialist",
+    }:
+        q["role"] = (
+            "Which specific role? For example, Software Engineer or Civil Engineer."
+        )
+    if " ".join(words(r.location)) in vague | {
+        "texas",
+        "california",
+        "india",
+        "usa",
+        "us",
+        "uk",
+        "remote",
+        "canada",
+        "germany",
+        "australia",
+    }:
+        q["location"] = (
+            "Which city or region? For statewide coverage, enter e.g. All Texas."
+        )
+    return {"questions": q, "today": date.today()}
+
+
+def clarify(s):
+    answers = interrupt({"kind": "clarify", "questions": s["questions"]})
+    edits = {k: str(answers.get(k, "")).strip()[:90] for k in s["questions"]}
+    return {
+        "request": s["request"].model_copy(update=edits),
+        "notes": [f"{q} → {edits[k]}" for k, q in s["questions"].items()],
+    }
+
+
+VARIANTS = {
+    "software engineer": ["Software Developer", "Backend Engineer"],
+    "data analyst": ["Analytics Analyst", "BI Analyst"],
+    "product manager": ["Product Lead", "Product Owner"],
+    "account executive": ["Sales Executive", "Sales Representative"],
+    "security engineer": ["Security Specialist", "Cybersecurity Engineer"],
+}
+
+
+def plan(s):
+    r = s["request"]
+    titles = [r.role, *VARIANTS.get(r.role.lower(), [])]
+    location = r.location[4:] if r.location.lower().startswith("all ") else r.location
+    return {
+        "request": r.model_copy(update={"currency": r.currency or CURRENCY[r.country]}),
+        "plan": Plan(titles=titles, location=location, days=30, target=10),
+        "attempt": 0,
+        "jobs": [],
+    }
+
+
+def review(s):
+    p = s["plan"]
+    changes = interrupt({"kind": "review", "plan": p.model_dump()})
+    titles = [t.strip()[:90] for t in changes.get("titles", []) if words(t)][:5]
+    return {
+        "plan": p.model_copy(update={"titles": titles or p.titles}),
+        "notes": ["User approved search titles: " + ", ".join(titles or p.titles)],
+    }
+
+
+def build(model, provider=search):
+    def fetch(s):
+        p = s["plan"]
+        step = s["attempt"]
+        choices = p.titles[: step + 1]
+
+        @tool
+        def find_jobs(title: str):
+            """Fetch matching job postings for one exact approved title."""
+            if title not in choices:
+                raise ValueError("Unapproved query")
+            return provider(s["request"], p, title, s["today"])
+
+        selected = None
+        if model:
+            try:
+                reply = model.bind_tools([find_jobs]).invoke(
+                    f"Call find_jobs once for {s['request'].role} in {p.location}. Choose the most relevant title from {choices}. Round {step + 1}. Earlier attempts: {s.get('notes', [])[-4:]}. Prefer a new variant if useful. /no_think"
+                )
+                for call in reply.tool_calls:
+                    if (
+                        call["name"] == find_jobs.name
+                        and call["args"].get("title") in choices
+                    ):
+                        selected = call["args"]["title"]
+                        break
+            except Exception:
+                pass
+        query = selected or choices[-1]
+        rows, notes = find_jobs.invoke({"title": query})
+        unique = {}
+        seen = set()
+        for job in s["jobs"] + rows:
+            fingerprint = tuple(
+                " ".join(words(t)) for t in [job.company, job.title, job.location]
+            )
+            if job.id not in unique and fingerprint not in seen:
+                unique[job.id] = job
+                seen.add(fingerprint)
+        source = "Model" if selected else "Fallback"
+        return {
+            "jobs": list(unique.values()),
+            "notes": [
+                *notes,
+                f"{source} tool call {step + 1}: {query}, {p.location}, {p.days} days → {len(rows)} matches, {len(unique)} unique total.",
+            ],
+        }
+
+    def route(s):
+        if len(s["jobs"]) < s["plan"].target and s["attempt"] < 2:
+            return "broaden"
+        jobs = s["jobs"]
+        return [
+            Send("analyze", {"batch": jobs[i : i + 8]})
+            for i in range(0, max(1, len(jobs)), 8)
+        ]
+
+    def broaden(s):
+        return {
+            "attempt": s["attempt"] + 1,
+            "plan": s["plan"].model_copy(update={"days": s["plan"].days * 2}),
+        }
+
+    def analyze(s):
+        rows, notes = extract(s["batch"], model)
+        return {"analyzed": rows, "notes": notes}
+
+    g = StateGraph(State)
+    for node in [intake, clarify, plan, review, fetch, broaden, analyze]:
+        g.add_node(node)
+    g.add_node("write", lambda s: {"brief": report(s)})
+    g.add_edge(START, "intake")
+    g.add_conditional_edges(
+        "intake", lambda s: "clarify" if s["questions"] else "plan", ["clarify", "plan"]
+    )
+    g.add_edge("clarify", "intake")
+    g.add_conditional_edges(
+        "plan",
+        lambda s: "review" if s["request"].review else "fetch",
+        ["review", "fetch"],
+    )
+    g.add_edge("review", "fetch")
+    g.add_conditional_edges("fetch", route, ["broaden", "analyze"])
+    g.add_edge("broaden", "fetch")
+    g.add_edge("analyze", "write")
+    g.add_edge("write", END)
+    return g.compile(checkpointer=MemorySaver())
