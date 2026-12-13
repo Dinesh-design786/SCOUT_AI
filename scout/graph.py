@@ -6,6 +6,7 @@ from typing import Annotated, TypedDict
 from dotenv import load_dotenv
 from langchain.tools import tool
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send, interrupt
 
@@ -224,4 +225,5 @@ def build(model, provider=search):
     g.add_edge("broaden", "fetch")
     g.add_edge("analyze", "write")
     g.add_edge("write", END)
-    return g.compile(checkpointer=MemorySaver())
+    serializer = JsonPlusSerializer(allowed_msgpack_modules=[Request, Plan, Job, Brief])
+    return g.compile(checkpointer=MemorySaver(serde=serializer))

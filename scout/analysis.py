@@ -128,9 +128,52 @@ def extract(jobs, model):
     ], warnings
 
 
+GENERIC = {
+    "equal employment opportunity",
+    "affirmative action",
+    "safety",
+    "quality",
+    "speed",
+    "business impact",
+    "technical complexity",
+    "human needs",
+    "complex technical concepts",
+    "incident notes",
+    "technology vertical",
+    "influence decisions",
+    "business growth",
+    "diversity",
+    "benefits",
+    "compensation",
+    "health insurance",
+    "salary",
+    "disability",
+    "inclusion",
+}
+SPELLING = {
+    "Ai systems": "AI systems",
+    "Devops": "DevOps",
+    "Siem": "SIEM",
+    "Soar": "SOAR",
+    "Edr": "EDR",
+}
+
+
+def clean_skills(job):
+    """Remove generic corporate language before ranking grounded mentions."""
+    skills = {
+        SPELLING.get(term, term)
+        for term in job.skills
+        if term.casefold() not in GENERIC
+    }
+    return job.model_copy(update={"skills": sorted(skills)})
+
+
 def report(s):
     r = s["request"]
-    jobs = sorted(s["analyzed"], key=lambda j: (j.posted, j.id), reverse=True)
+    jobs = sorted(
+        map(clean_skills, s["analyzed"]), key=lambda j: (j.posted, j.id), reverse=True
+    )
     n = len(jobs)
     paid = [j for j in jobs if j.annual is not None]
     recent = [j for j in jobs if (s["today"] - j.posted).days <= 14]
