@@ -66,41 +66,38 @@ A resume command uses the same thread identifier.
 00:01:18.575 --> 00:01:23.390
 Since the node restarts, network requests happen only after clarification.
 
-00:01:23.990 --> 00:01:29.266
-With a Gemini or GPT key, the model chooses an approved title through a bound tool.
+00:01:23.990 --> 00:01:28.670
+In this live run, Google Gemini selects an approved title through a bound tool.
 
-00:01:29.266 --> 00:01:32.532
-This public run uses the explicit keyword fallback.
+00:01:28.670 --> 00:01:34.403
+Scout validates the choice, fetches employer listings, and records whether a fallback was needed.
 
-00:01:32.532 --> 00:01:35.108
-It still fetches real employer postings.
-
-00:01:35.708 --> 00:01:37.694
+00:01:35.003 --> 00:01:36.989
 The retry counter stops at two.
 
-00:01:37.694 --> 00:01:41.419
+00:01:36.989 --> 00:01:40.714
 LangGraph sends groups of eight ads to independent workers.
 
-00:01:41.419 --> 00:01:45.640
+00:01:40.714 --> 00:01:44.935
 The same path handles two hundred postings and a very small sample.
 
-00:01:46.240 --> 00:01:49.053
+00:01:45.535 --> 00:01:48.348
 Back in the live brief, notice the pay coverage.
 
-00:01:49.053 --> 00:01:55.828
+00:01:48.348 --> 00:01:55.123
 Fewer than three comparable salaries means Scout withholds the recommended band, even when it can calculate a median.
 
-00:01:56.428 --> 00:01:59.701
+00:01:55.723 --> 00:01:58.996
 Expand a finding to inspect the underlying job ads.
 
-00:01:59.701 --> 00:02:03.855
+00:01:58.996 --> 00:02:03.150
 Run notes record the questions, answers, and each search attempt.
 
-00:02:03.855 --> 00:02:09.205
+00:02:03.150 --> 00:02:08.500
 A small sample may reflect narrow coverage, so candidate scarcity remains uncertain.
 
-00:02:09.805 --> 00:02:15.780
+00:02:09.100 --> 00:02:15.075
 The recruiter can download a readable Markdown brief or the structured JSON with evidence identifiers.
 
-00:02:15.780 --> 00:02:20.072
+00:02:15.075 --> 00:02:19.367
 Both come from the same validated report, so every number can be checked.
