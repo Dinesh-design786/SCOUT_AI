@@ -74,8 +74,8 @@ flowchart TD
 | LangChain | AI tool calling and model abstraction |
 | FastAPI | Backend REST APIs and static app serving |
 | Pydantic | Structured output and request validation |
-| Ollama + Qwen3 | Local AI model inference without API keys |
-| OpenAI | Optional hosted AI integration |
+| Google Gemini | Hosted tool calling and structured skill extraction |
+| OpenAI | Alternative hosted model |
 | Ashby API | Real public job postings (default source) |
 | Adzuna API | Optional broader regional job searches |
 | HTML, CSS, JavaScript | Interactive frontend web interface |
@@ -92,8 +92,8 @@ flowchart TD
 | Second human approval pause (editable search plan) | ✅ Completed |
 | Parallel batch analysis using LangGraph `Send` | ✅ Completed |
 | Malformed AI response handling & curated vocabulary fallback | ✅ Completed |
-| Local AI execution (Ollama) without paid API keys | ✅ Completed |
-| Public cloud deployment | Pending |
+| Rule-based search when keys are absent | ✅ Completed |
+| Railway deployment configuration | Included |
 | Long-term user preference memory | Pending |
 
 ---
@@ -121,13 +121,18 @@ cp .env.example .env
 
 ### Model & Data Source Configuration
 
-Choose an inference provider before generating a live brief:
-- **Local (default):** Install [Ollama](https://ollama.com), start it, and pull the default model:
-  ```bash
-  ollama pull qwen3:1.7b
-  ```
-  You can set a different `OLLAMA_MODEL` in `.env`.
-- **Hosted (optional):** Set `OPENAI_API_KEY` in `.env` (takes priority over Ollama; default `OPENAI_MODEL=gpt-4.1-mini`).
+Set one provider key in the server environment or an untracked local `.env` file.
+- **Gemini** uses `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey) and defaults to `gemini-3.1-flash-lite`. It takes precedence if both keys are present.
+- **GPT** uses `OPENAI_API_KEY` and defaults to `gpt-4.1-mini`.
+- **Without a key** Scout still queries job boards, but selects titles by rule and extracts skills using a vocabulary. No local model is started. The two archived examples were produced with Qwen3 before this migration.
+
+Hosted searches send hiring criteria and job excerpts to the configured provider. Usage may incur charges. Check the run notes for fallback warnings. The health endpoint reports configuration only.
+
+### Deploy on Railway
+
+Create a Railway service from this repository. The Dockerfile runs one Uvicorn worker on the platform port. Set the chosen key in service Variables, deploy and generate a public domain under Networking. Check `/health`, then run a real search and inspect the notes for model tool calls and extraction failures. Keep keys out of source control.
+
+The demo accepts 20 new searches per rolling hour across the process, one active request at a time. Paused sessions expire after 15 minutes of inactivity and are cleaned up on the next request. Restarts clear sessions and the rate counter. Each search may make multiple model calls. Set provider-side quotas before sharing.
 
 Job data sources:
 - **Ashby (default):** Works out of the box without credentials by querying public Ashby employer boards (cached for 30 minutes; skews toward US tech roles).
@@ -153,7 +158,7 @@ Windows users can also double-click `Start-Scout.cmd` after setup. Open [http://
 
 ## 7. Testing & Verification
 
-The test suite covers both core workflow logic and edge cases (16 automated tests):
+The test suite covers both core workflow logic and edge cases:
 - Clear and ambiguous hiring requests
 - Incorrect and vague user responses
 - Missing salary information and currency filtering
@@ -177,6 +182,6 @@ For optional browser UI checks, start the server locally, install Playwright (`p
 
 ## 8. Roadmap
 
-- **Public deployment:** Deploy the FastAPI service with durable checkpoint storage, expiry, and rate limits.
+- **Scaling:** Move sessions and rate limits to shared persistent storage before running multiple workers.
 - **Broader market coverage:** Configure and verify Adzuna credentials for non-US markets such as India.
 - **Long-term memory:** Persist recruiter preferences across sessions.

@@ -1,6 +1,6 @@
 # A two-and-a-half-minute walkthrough
 
-Use this outline to practise in your own words. Start Ollama and the app before recording. Open scout/graph.py, scout/analysis.py and both saved reports. Keep a completed live run available if the CPU is busy.
+Use this outline to practise in your own words. Configure a hosted model and start the app before recording. Open scout/graph.py, scout/analysis.py and both saved reports. The saved examples predate the hosted-model migration.
 
 | Time | Screen | Point to explain |
 | --- | --- | --- |

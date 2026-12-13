@@ -30,24 +30,27 @@ class State(TypedDict, total=False):
 
 
 def model_client():
-    if os.getenv("OPENAI_API_KEY"):
-        from langchain_openai import ChatOpenAI
+    gemini = os.getenv("GEMINI_API_KEY", "").strip()
+    if not gemini and not os.getenv("OPENAI_API_KEY", "").strip():
+        return None
+    from langchain_openai import ChatOpenAI
 
+    if gemini:
         return ChatOpenAI(
-            model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
-            temperature=0,
-            timeout=45,
-            max_retries=1,
+            api_key=gemini,
+            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+            model=os.getenv("GEMINI_MODEL") or "gemini-3.1-flash-lite",
+            timeout=30,
+            max_tokens=2048,
+            max_retries=0,
+            use_responses_api=False,
         )
-    from langchain_ollama import ChatOllama
-
-    return ChatOllama(
-        model=os.getenv("OLLAMA_MODEL", "qwen3:1.7b"),
+    return ChatOpenAI(
+        model=os.getenv("OPENAI_MODEL") or "gpt-4.1-mini",
         temperature=0,
-        reasoning=False,
-        num_ctx=8192,
-        num_predict=160,
-        client_kwargs={"timeout": 180},
+        timeout=30,
+        max_tokens=512,
+        max_retries=0,
     )
 
 
@@ -156,7 +159,7 @@ def build(model, provider=search):
         if model:
             try:
                 reply = model.bind_tools([find_jobs]).invoke(
-                    f"Call find_jobs once for {s['request'].role} in {p.location}. Choose the most relevant title from {choices}. Round {step + 1}. Earlier attempts: {s.get('notes', [])[-4:]}. Prefer a new variant if useful. /no_think"
+                    f"Call find_jobs once for {s['request'].role} in {p.location}. Choose the most relevant title from {choices}. Round {step + 1}. Earlier attempts: {s.get('notes', [])[-4:]}. Prefer a new variant if useful."
                 )
                 for call in reply.tool_calls:
                     if (
@@ -179,6 +182,16 @@ def build(model, provider=search):
                 unique[job.id] = job
                 seen.add(fingerprint)
         source = "Model" if selected else "Fallback"
+        if model is None:
+            notes = [
+                *notes,
+                "No hosted model configured. Rule-based search and vocabulary matching only.",
+            ]
+        elif not selected:
+            notes = [
+                *notes,
+                "Model tool selection failed. Used an approved title automatically.",
+            ]
         return {
             "jobs": list(unique.values()),
             "notes": [

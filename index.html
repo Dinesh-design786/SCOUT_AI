@@ -331,10 +331,7 @@
           ><button>Generate brief &nbsp; →</button>
         </fieldset>
       </form>
-      <small
-        >Searches public job listings. Coverage varies by location and
-        employer.</small
-      >
+        <small id="provider">Checking model configuration…</small>
       <div id="status" role="status"></div>
     </aside>
     <article id="result" aria-live="polite">Loading example…</article>
@@ -508,13 +505,14 @@
       form.querySelector("fieldset").disabled = true;
       $("status").textContent = "Research in progress…";
       box.innerHTML =
-        "<h2>Building your brief…</h2><p>Checking the request, searching listings and validating evidence. Local inference may take a few minutes.</p>";
+        "<h2>Building your brief…</h2><p>Checking the request, searching listings and validating evidence.</p>";
       try {
         const r = await fetch("/runs" + (thread ? "/" + thread : ""), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
+        if (r.status === 429) throw Error((await r.json()).detail);
         if (!r.ok)
           throw Error(
             r.status === 409
@@ -569,6 +567,11 @@
         review: form.elements.review.checked,
       });
     };
+    fetch("/health").then(r => r.json()).then(({configured_model, provider}) => {
+      $("provider").textContent = configured_model
+        ? "New searches use " + configured_model + ". Requests and listing excerpts are sent to " + provider + "."
+        : "Rule-based mode. No hosted model key configured. New searches use keyword matching.";
+    }).catch(() => { $("provider").textContent = "Could not check model configuration."; });
     fetch("/sample")
       .then((r) => r.json())
       .then((d) => {

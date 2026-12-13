@@ -1,0 +1,9 @@
+*
+!app.py
+!index.html
+!requirements.txt
+!scout/
+!scout/*.py
+!samples/
+!samples/*/
+!samples/*/brief.json
