@@ -242,6 +242,18 @@
         font-size: 20px;
       }
     }
+    .sensitivity {
+      margin-top: 16px;
+      border: 1px solid #cddce9;
+      padding: 16px;
+      border-radius: 10px;
+    }
+    .sensitivity h3, .proof summary { margin-top: 0 }
+    .sensitivity p { margin: 6px 0 }
+    .sensitivity select { max-width: 100% }
+    .sensitivity meter { width: 100%; accent-color: #096e64 }
+    .proof summary { font-size: 13px }
+    .proof { padding: 8px 0 }
   </style>
   <header>
     <svg
@@ -338,6 +350,63 @@
         .replaceAll(">", "&gt;")
         .replaceAll('"', "&quot;");
     let generation = 0;
+    function employerCheck(jobs, currency) {
+      if (!jobs.length) return;
+      const counts = new Map();
+      for (const job of jobs)
+        counts.set(job.company, (counts.get(job.company) || 0) + 1);
+      const firms = [...counts].sort((a, b) => b[1] - a[1]);
+      const panel = $("sensitivity");
+      panel.className = "sensitivity";
+      panel.innerHTML =
+        "<h3>How much does one employer influence pay?</h3>" +
+        '<label>Exclude from comparison<select id="exclude"></select></label>' +
+        '<div id="comparison" aria-live="polite"></div>' +
+        "<small>Exploratory only. Downloads keep the full sample.</small>";
+      const select = $("exclude");
+      for (const [name, count] of firms)
+        select.add(new Option(name + " (" + count + ")", name));
+      const paid = jobs.filter((job) => Number.isFinite(job.annual));
+      function median(rows) {
+        const values = rows.map((job) => job.annual).sort((a, b) => a - b);
+        const mid = Math.floor(values.length / 2);
+        return values.length % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2;
+      }
+      const money = (value) =>
+        esc(currency) + " " + value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+      function compare() {
+        const name = select.value;
+        const left = paid.filter((job) => job.company !== name);
+        const removed = paid.length - left.length;
+        const share = paid.length ? Math.round((100 * removed) / paid.length) : 0;
+        let result = "<p>No comparable pay in this sample.</p>";
+        if (paid.length) {
+          const baseline = median(paid);
+          result =
+            "<p>" + esc(name) + " supplies <b>" + removed + " of " + paid.length +
+            " usable salaries (" + share + "%)</b>.</p>" +
+            '<meter aria-label="Share of salaries" max="' + paid.length + '" value="' + removed + '"></meter>' +
+            "<p>Full sample median <b>" + money(baseline) + "</b></p>";
+          if (left.length >= 3) {
+            const revised = median(left);
+            const delta = ((revised - baseline) / baseline) * 100;
+            result += "<p>Remaining median <b>" + money(revised) + "</b> (" +
+              (delta > 0 ? "+" : "") + delta.toFixed(1) + "% across " + left.length + " salaries).</p>";
+          } else {
+            result += "<p><b>" + left.length + " usable salaries remain.</b> " +
+              "Get pay data from more employers before relying on this band.</p>";
+          }
+        }
+        $("comparison").innerHTML = result;
+      }
+      select.onchange = compare;
+      compare();
+    }
+    function sourceLink(job) {
+      return '<li><a target="_blank" rel="noopener" href="' + esc(job.link) +
+        '">' + esc(job.company + " · " + job.title) + "</a><br><small>" +
+        esc(job.source + " · " + job.posted + " · " + job.pay_note) + "</small></li>";
+    }
     function show(data, sample = false) {
       const b = data.brief,
         a = b.recommendations,
@@ -386,7 +455,7 @@
         "</p><p><b>Lead skills</b> &nbsp;" +
         esc(a.skills.join(" · ") || "Verify with hiring manager") +
         "</p></div>" +
-        "<h3>Market evidence</h3>" +
+        '<section id="sensitivity"></section><h3>Market evidence</h3>' +
         b.insights
           .map(
             (x) =>
@@ -398,7 +467,9 @@
               esc(x.finding) +
               "<small>n = " +
               x.count +
-              "</small></div>",
+              "</small></div>" +
+              (x.count ? '<details class="proof"><summary>View supporting listings (' +
+                x.count + ')</summary><ul></ul></details>' : ""),
           )
           .join("") +
         "<details><summary>Run notes &amp; assumptions</summary><ul>" +
@@ -406,19 +477,18 @@
         "</ul></details><details><summary>Source listings (" +
         j.length +
         ")</summary><ul>" +
-        j
-          .map(
-            (x) =>
-              '<li><a target="_blank" rel="noopener" href="' +
-              esc(x.link) +
-              '">' +
-              esc(x.company + " · " + x.title) +
-              "</a><br><small>" +
-              esc(x.source + " · " + x.posted + " · " + x.pay_note) +
-              "</small></li>",
-          )
-          .join("") +
+        j.map(sourceLink).join("") +
         "</ul></details>";
+      employerCheck(j, b.request.currency);
+      const byId = new Map(j.map((job) => [job.id, job]));
+      const findings = b.insights.filter((x) => x.count);
+      box.querySelectorAll(".proof").forEach((panel, index) => {
+        panel.ontoggle = () => {
+          if (!panel.open) return;
+          panel.querySelector("ul").innerHTML = findings[index].evidence
+            .map((id) => byId.get(id)).filter(Boolean).map(sourceLink).join("");
+        };
+      });
       for (const ext of ["md", "json"])
         $(ext).onclick = () => {
           let a = document.createElement("a");

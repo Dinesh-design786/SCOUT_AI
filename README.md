@@ -35,6 +35,10 @@ Open [localhost](http://127.0.0.1:8765). Windows users can also double-click Sta
 
 ## Data and interpretation
 
+**Check employer influence.** Select an employer below the suggested pay to see its share of usable salaries. The comparison recalculates the median and percentage change using the other employers. With fewer than three remaining salaries, Scout flags the evidence gap. This browser-only comparison leaves the original exports intact.
+
+**Trace a finding.** Expand “View supporting listings” under a finding to open the exact ads behind its count. The browser joins evidence IDs from the JSON brief without calling the model again.
+
 Without credentials, Scout queries six public [Ashby](https://www.ashbyhq.com/) employer boards via their posting API. These skew toward technology and the US. Listings use the primary location. Board responses are cached for 30 minutes. For a broader search, especially outside the US, set both ADZUNA_APP_ID and ADZUNA_APP_KEY from [Adzuna](https://developer.adzuna.com/) and restart. This switches to the country-specific API, up to 50 results per call. Each run makes at most three search rounds. Individual transient requests can retry once.
 
 * Title and location filters use normalized phrases. The agent widens the date window before relaxing geography. Geography never changes automatically. Enter “All Texas” for statewide scope. Remote and seniority filters can miss aliases.
@@ -44,6 +48,8 @@ Without credentials, Scout queries six public [Ashby](https://www.ashbyhq.com/) 
 * Model-selected terms must appear in the ad. A curated vocabulary supplies baseline coverage. Extraction retries once before falling back. Inspect run notes for degraded operation, including unavailable models, network errors and thin samples.
 
 ## Verification
+
+For optional UI checks, run the app locally, install Playwright with `python -m pip install playwright` in the activated environment and run `python checks/browser.py` with Chrome installed.
 
 ```powershell
 .venv\Scripts\python.exe -m pytest -q
