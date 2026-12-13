@@ -1,5 +1,9 @@
 # Scout · Talent Market Agent
 
+**[Open the live Railway demo](https://scout-talent-market-production.up.railway.app/)** · [Check model configuration](https://scout-talent-market-production.up.railway.app/health)
+
+The landing page displays a saved example. Generate a new brief to search live listings. The form shows whether a hosted provider is configured or the demo is using rule-based search.
+
 Scout turns a hiring role and location into an evidence-backed talent market brief. A recruiter can review an editable search plan, inspect the underlying job postings behind every metric, and download the final report as Markdown or JSON.
 
 [Clear example](samples/clear/brief.md) · [Clarification example](samples/ambiguous/brief.md) · [Technical design](DESIGN.md) · [Walkthrough guide](DEMO.md)
