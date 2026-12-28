@@ -10,6 +10,14 @@ with sync_playwright() as pw:
     page.goto("http://127.0.0.1:8765")
     page.fill("[name=location]", "Hyderabad")
     expect(page.locator("[name=country]")).to_have_value("in")
+    page.fill("[name=role]", "C++ Developer")
+    expect(page.locator("#externalLinks a")).to_have_count(3)
+    link = page.locator("#externalLinks a").first.get_attribute("href")
+    assert (
+        "linkedin.com/jobs/search/" in link
+        and "C%2B%2B+Developer" in link
+        and "Hyderabad%2C+India" in link
+    )
     page.locator("#intake summary").click()
     page.select_option("[name=currency]", "INR")
     page.check("#remember")

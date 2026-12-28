@@ -4,7 +4,7 @@ import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import UTC, date, datetime
 from functools import lru_cache
 from html import unescape
 
@@ -14,6 +14,16 @@ from .models import Job
 
 BOARDS = ["openai", "notion", "ramp", "replit", "linear", "posthog"]
 INDIA_BOARDS = {
+    "coinbase": "Coinbase",
+    "elastic": "Elastic",
+    "gitlab": "GitLab",
+    "zoominfo": "ZoomInfo",
+    "toast": "Toast",
+    "xometry": "Xometry",
+    "samsara": "Samsara",
+    "airbnb": "Airbnb",
+    "groww": "Groww",
+    "yipitdata": "YipitData",
     "stripe": "Stripe",
     "databricks": "Databricks",
     "okta": "Okta",
@@ -26,7 +36,8 @@ INDIA_BOARDS = {
     "waymo": "Waymo",
 }
 SMART = "https://api.smartrecruiters.com/v1/companies"
-SMART_BOARDS = ("Experian", "Sutherland", "Freshworks", "BoschGroup")
+SMART_BOARDS = ("Experian", "Sutherland", "Freshworks", "BoschGroup", "WesternDigital")
+LEVER = {"paytm": "Paytm", "meesho": "Meesho", "saviynt": "Saviynt"}
 GREENHOUSE = "https://boards-api.greenhouse.io/v1/boards"
 INDIAN_CITIES = {
     "bangalore",
@@ -114,7 +125,7 @@ def location_match(r, plan, job):
     if (
         r.country == "in"
         and plan.location.lower() == "india"
-        and job.source == "Greenhouse"
+        and job.source in ("Greenhouse", "Lever")
     ):
         return True  # greenhouse() already restricted these listings to India.
     return matches(plan.location, job.location)
@@ -131,7 +142,7 @@ def other_openings(r, plan, today):
         return []
     relaxed = r.model_copy(update={"level": "", "mode": ""})
     seen = {}
-    for name in [*BOARDS, "sarvam", *INDIA_BOARDS]:
+    for name in [*BOARDS, "sarvam", *INDIA_BOARDS, *LEVER]:
         when, rows = _cache.get(name, (0, []))
         if time.monotonic() - when > 1800:
             continue
@@ -139,9 +150,7 @@ def other_openings(r, plan, today):
             try:
                 if not title_match(plan.titles[0], row["title"]):
                     continue
-                job = (greenhouse if name in INDIA_BOARDS else ashby)(
-                    name, row, relaxed
-                )
+                job = board_adapter(name)(name, row, relaxed)
                 if (
                     not job
                     or not location_match(r, plan, job)
@@ -208,16 +217,52 @@ _cache = {}
 def board(name):
     when, data = _cache.get(name, (0, None))
     if data is None or time.monotonic() - when > 1800:
-        data = (
-            get(f"{GREENHOUSE}/{name}/jobs", {})["jobs"]
-            if name in INDIA_BOARDS
-            else get(
-                f"https://api.ashbyhq.com/posting-api/job-board/{name}",
-                {"includeCompensation": "true"},
-            )["jobs"]
-        )
+        if name in LEVER:
+            data = [
+                dict(row, title=row["text"])
+                for row in get(
+                    f"https://api.lever.co/v0/postings/{name}", {"mode": "json"}
+                )
+                if isinstance(row, dict) and row.get("text")
+            ]
+        else:
+            data = (
+                get(f"{GREENHOUSE}/{name}/jobs", {})["jobs"]
+                if name in INDIA_BOARDS
+                else get(
+                    f"https://api.ashbyhq.com/posting-api/job-board/{name}",
+                    {"includeCompensation": "true"},
+                )["jobs"]
+            )
         _cache[name] = (time.monotonic(), data)
     return data
+
+
+def board_adapter(name):
+    if name in LEVER:
+        return lever
+    return greenhouse if name in INDIA_BOARDS else ashby
+
+
+def lever(name, row, r):
+    if str(row.get("country")).lower() != r.country:
+        return None
+    if r.mode and r.mode.lower() != str(row.get("workplaceType")).lower():
+        return None
+    body = [row.get("descriptionPlain") or ""]
+    for section in row.get("lists") or []:
+        body.append(unescape(re.sub("<[^>]*>", " ", section.get("content") or "")))
+    return Job(
+        id=f"lever-{row['id']}",
+        title=row["title"],
+        company=LEVER[name],
+        location=row["categories"]["location"],
+        posted=datetime.fromtimestamp(float(row["createdAt"]) / 1000, UTC).date(),
+        link=row["hostedUrl"],
+        source="Lever",
+        pay_note="No normalized salary range",
+        text=" ".join(body)[:24000],
+    )
 
 
 @lru_cache(maxsize=256)
@@ -247,10 +292,11 @@ def greenhouse(name, row, r):
 
 
 @lru_cache(maxsize=32)
-def smart_list(name, window):
-    return get(
-        f"{SMART}/{name}/postings", {"city": "Hyderabad", "country": "in", "limit": 100}
-    )["content"]
+def smart_list(name, city, window):
+    params = {"country": "in", "limit": 100}
+    if city.lower() != "india":
+        params["city"] = "Bengaluru" if city == "Bangalore" else city
+    return get(f"{SMART}/{name}/postings", params)["content"]
 
 
 @lru_cache(maxsize=256)
@@ -271,12 +317,12 @@ def smart_detail(name, identifier, window):
 def smart_jobs(name, r, plan, queries, today):
     results, notes = [], []
     window = int(time.monotonic() // 1800)
-    for row in smart_list(name, window):
+    for row in smart_list(name, normalize_city(plan.location), window):
         try:
             location = row["location"]
-            if (
-                location.get("country", "").lower() != "in"
-                or normalize_city(location["city"]) != "Hyderabad"
+            if location.get("country", "").lower() != "in" or (
+                plan.location.lower() != "india"
+                and not matches(plan.location, location["city"])
             ):
                 continue
             if not any(title_match(q, row["name"]) for q in queries):
@@ -304,7 +350,7 @@ def smart_jobs(name, r, plan, queries, today):
                         title=row["name"],
                         company=name,
                         posted=posted,
-                        location="Hyderabad, India",
+                        location=location["city"] + ", India",
                         link=link,
                         source="SmartRecruiters",
                         text=description,
@@ -385,9 +431,7 @@ def search(r, plan, title, today):
     app = os.getenv("ADZUNA_APP_ID")
     sources = ["Adzuna"] if key and app else list(BOARDS)
     if r.country == "in" and "Adzuna" not in sources:
-        sources.extend(["sarvam", *INDIA_BOARDS])
-        if normalize_city(plan.location) == "Hyderabad":
-            sources.extend(SMART_BOARDS)
+        sources.extend(["sarvam", *INDIA_BOARDS, *LEVER, *SMART_BOARDS])
     # Always widen the primary title too, even if the model picks a variant.
     queries = list(dict.fromkeys([plan.titles[0], title]))
 
@@ -422,12 +466,11 @@ def search(r, plan, title, today):
                         not level_match(r.level, row["title"])
                     ):
                         continue
-                    if name in INDIA_BOARDS:
-                        job = greenhouse(name, row, r)
-                    else:
-                        job = (
-                            adzuna(row, r) if name == "Adzuna" else ashby(name, row, r)
-                        )
+                    job = (
+                        adzuna(row, r)
+                        if name == "Adzuna"
+                        else board_adapter(name)(name, row, r)
+                    )
                     if (
                         job
                         and location_match(r, plan, job)
@@ -463,7 +506,7 @@ def search(r, plan, title, today):
     notes = ["Sources: " + ", ".join(sources)]
     if len(queries) > 1:
         notes.append(f"Checked both {queries[0]} and {title} over {plan.days} days.")
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(8) as pool:
         for found, errors in pool.map(collect, sources):
             jobs.extend(found)
             notes.extend(errors)

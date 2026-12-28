@@ -10,6 +10,30 @@ from scout.graph import plan
 from scout.models import Plan, Request
 
 
+def test_lever_location_mode_and_payload(monkeypatch):
+    row = {
+        "id": "abc",
+        "country": "IN",
+        "categories": {"location": "Bengaluru, India"},
+        "text": "AI Engineer",
+        "workplaceType": "hybrid",
+        "createdAt": 1796369692627,
+        "hostedUrl": "https://jobs.lever.co/meesho/abc",
+        "descriptionPlain": "Python",
+        "lists": [{"content": "<li>SQL</li>"}],
+    }
+    monkeypatch.setattr(jobs, "_cache", {})
+    monkeypatch.setattr(jobs, "get", lambda url, params: [row])
+    item = jobs.board("meesho")[0]
+    req = Request(country="in", mode="Hybrid")
+    job = jobs.lever("meesho", item, req)
+    assert job.title == "AI Engineer" and job.source == "Lever"
+    assert "SQL" in job.text and "<li>" not in job.text
+    assert job.posted == date(2026, 12, 4)
+    assert jobs.lever("meesho", item, Request(country="us")) is None
+    assert jobs.lever("meesho", item, Request(country="in", mode="Remote")) is None
+
+
 @pytest.mark.parametrize(
     "city", ["banglore", "BLR", "Bengaluru, Karnataka, India", "Bangalore India"]
 )
@@ -117,6 +141,7 @@ def test_role_match(role, actual, expected):
 def test_india_original_title_survives_retry(monkeypatch):
     monkeypatch.delenv("ADZUNA_APP_ID", raising=False)
     monkeypatch.setattr(jobs, "BOARDS", [])
+    monkeypatch.setattr(jobs, "SMART_BOARDS", ())
     monkeypatch.setattr(jobs, "INDIA_BOARDS", {"stripe": "Stripe"})
     row = {
         "id": 1,

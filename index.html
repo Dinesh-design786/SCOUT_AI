@@ -339,6 +339,11 @@
           ><button>Generate brief &nbsp; →</button>
         </fieldset>
       </form>
+      <details id="external" open>
+        <summary>Search other job sites</summary>
+        <p id="externalLinks"></p>
+        <small>Opens the current role and location in a new tab. External results are excluded from the brief.</small>
+      </details>
         <small id="provider">Checking model configuration…</small>
       <div id="status" role="status"></div>
     </aside>
@@ -434,9 +439,12 @@
         return;
       }
       let expanded = false;
+      const sources = new Map();
+      for (const j of jobs) sources.set(j.source,(sources.get(j.source)||0)+1);
       function render() {
         const scope = brief.run_notes.find(note => note.includes("related-title results"));
         panel.innerHTML = "<h3>" + (sample ? "Saved listings" : "Matching jobs") + " (" + jobs.length + ")</h3>" +
+          "<p class='muted'>" + esc([...sources].map(([name,count])=>name+" ("+count+")").join(" · ")) + "</p>" +
           (scope ? "<small>" + esc(scope) + "</small>" : "") +
           jobs.slice(0, expanded ? jobs.length : 3).map(job =>
             '<div class="opening"><a target="_blank" rel="noopener noreferrer" href="' + esc(job.link) + '">' +
@@ -604,6 +612,12 @@
         $("resume").onsubmit = (e) => {
           e.preventDefault();
           const v = Object.fromEntries(new FormData(e.target));
+          if (v.role) form.elements.role.value=v.role;
+          if (v.location) {
+            form.elements.location.value=v.location;
+            syncCountry(form.elements.location);
+          }
+          externalLinks();
           if (v.titles) v.titles = v.titles.split(",").slice(0, 5);
           run(v, d.thread);
         };
@@ -620,6 +634,29 @@
       if (["hyd","hyderabad","hyderabad telangana","bangalore","banglore","bengalore","bangaluru","bengaluru","blr","chennai","pune","gurugram","gurgaon","delhi","mumbai","noida","kolkata","ahmedabad","kochi","all india","india"].includes(city)) form.elements.country.value="in";
       if (["san francisco","sf","new york","nyc","austin","seattle","california","texas"].includes(city)) form.elements.country.value="us";
     }
+    function externalLinks() {
+      const fields=form.elements;
+      const role=[fields.level.value,fields.role.value.trim()].filter(Boolean).join(" ");
+      const city=fields.location.value.trim().replace(/^(banglore|blr|bengaluru)$/i,"Bangalore").replace(/^hyd$/i,"Hyderabad");
+      const location=[city,fields.country.selectedOptions[0].text].filter(Boolean).join(", ");
+      const links=$("externalLinks");
+      links.replaceChildren();
+      const add=(name,base,params)=>{
+        const a=document.createElement("a");
+        a.href=base+"?"+new URLSearchParams(params);
+        a.textContent=name+" ↗";
+        a.target="_blank";
+        a.rel="noopener noreferrer";
+        if(links.childNodes.length) links.append(" · ");
+        links.append(a);
+      };
+      add("LinkedIn","https://www.linkedin.com/jobs/search/",{keywords:role,location});
+      add("Indeed",fields.country.value==="in"?"https://in.indeed.com/jobs":"https://www.indeed.com/jobs",{q:role,l:location});
+      add("Google Jobs","https://www.google.com/search",{q:role+" jobs in "+location,udm:"8"});
+    }
+    form.addEventListener("input",externalLinks);
+    form.addEventListener("change",externalLinks);
+    externalLinks();
     form.elements.location.oninput = e => syncCountry(e.target);
     const prefFields = ["level","mode","currency"];
     let touched = false;
@@ -627,6 +664,7 @@
     fetch("/preferences",{cache:"no-store"}).then(r=>r.json()).then(prefs=>{
       if (!prefs || touched || generation) return;
       for(const key of prefFields) form.elements[key].value=prefs[key];
+      externalLinks();
       $("remember").checked=true;
       $("saved").textContent="Saved preferences loaded. Uncheck to forget.";
       form.querySelector("details").open=true;
