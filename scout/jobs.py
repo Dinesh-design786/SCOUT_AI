@@ -80,9 +80,97 @@ def matches(query, value):
 
 def normalize_city(value):
     value = value.strip()
+    if re.fullmatch(
+        r"(blr|banglore|bangalore|bengaluru|bengalore|bangaluru)(?:[, ]+(?:karnataka|ka|india|in))*",
+        value,
+        re.I,
+    ):
+        return "Bangalore"
     if re.fullmatch(r"(hyd|hyderabad)(?:[, ]+(?:telangana|ts|india|in))*", value, re.I):
         return "Hyderabad"
     return value
+
+
+def level_match(level, title):
+    if not level:
+        return True
+    if level == "Junior":
+        if any(title_match(t, title) for t in ("Senior", "Staff", "Lead", "Principal")):
+            return False
+        return any(
+            title_match(t, title)
+            for t in (
+                "Junior",
+                "Entry Level",
+                "New Grad",
+                "Graduate Engineer",
+                "Fresher",
+            )
+        )
+    return title_match(level, title)
+
+
+def location_match(r, plan, job):
+    if (
+        r.country == "in"
+        and plan.location.lower() == "india"
+        and job.source == "Greenhouse"
+    ):
+        return True  # greenhouse() already restricted these listings to India.
+    return matches(plan.location, job.location)
+
+
+def other_openings(r, plan, today):
+    """Show same-title leads from already downloaded boards outside the strict brief."""
+    if (
+        not (r.level or r.mode)
+        or r.country != "in"
+        or os.getenv("ADZUNA_APP_KEY")
+        and os.getenv("ADZUNA_APP_ID")
+    ):
+        return []
+    relaxed = r.model_copy(update={"level": "", "mode": ""})
+    seen = {}
+    for name in [*BOARDS, "sarvam", *INDIA_BOARDS]:
+        when, rows = _cache.get(name, (0, []))
+        if time.monotonic() - when > 1800:
+            continue
+        for row in rows:
+            try:
+                if not title_match(plan.titles[0], row["title"]):
+                    continue
+                job = (greenhouse if name in INDIA_BOARDS else ashby)(
+                    name, row, relaxed
+                )
+                if (
+                    not job
+                    or not location_match(r, plan, job)
+                    or not 0 <= (today - job.posted).days <= plan.days
+                ):
+                    continue
+                key = (
+                    job.company,
+                    job.title.casefold(),
+                    tuple(words(job.location.removesuffix(", India"))),
+                )
+                if key not in seen or job.posted > seen[key].posted:
+                    seen[key] = job
+            except (ValueError, TypeError, KeyError, AttributeError):
+                continue
+    return [
+        j.model_dump(
+            include={
+                "title",
+                "company",
+                "location",
+                "link",
+                "posted",
+                "source",
+                "pay_note",
+            }
+        )
+        for j in sorted(seen.values(), key=lambda j: j.posted, reverse=True)[:5]
+    ]
 
 
 def title_match(title, value):
@@ -193,7 +281,7 @@ def smart_jobs(name, r, plan, queries, today):
                 continue
             if not any(title_match(q, row["name"]) for q in queries):
                 continue
-            if r.level and not title_match(r.level, row["name"]):
+            if not level_match(r.level, row["name"]):
                 continue
             if r.mode and not (
                 location.get(r.mode.lower())
@@ -331,7 +419,7 @@ def search(r, plan, title, today):
             for row in rows:
                 try:
                     if not any(title_match(q, row["title"]) for q in queries) or (
-                        r.level and not title_match(r.level, row["title"])
+                        not level_match(r.level, row["title"])
                     ):
                         continue
                     if name in INDIA_BOARDS:
@@ -342,7 +430,7 @@ def search(r, plan, title, today):
                         )
                     if (
                         job
-                        and matches(plan.location, job.location)
+                        and location_match(r, plan, job)
                         and 0 <= (today - job.posted).days <= plan.days
                     ):
                         results.append(job)

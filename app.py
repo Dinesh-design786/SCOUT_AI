@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from scout.analysis import markdown
 from scout.graph import build, model_client
+from scout.jobs import other_openings
 from scout.models import Brief, Request
 
 app = FastAPI(title="Scout")
@@ -154,7 +155,12 @@ def invoke(thread, payload):
         return {"thread": thread, "pause": result["__interrupt__"][0].value}
     brief = result["brief"]
     graph.checkpointer.delete_thread(str(thread))
-    return {"brief": brief, "markdown": markdown(brief)}
+    alternatives = (
+        []
+        if brief.evidence
+        else other_openings(brief.request, result["plan"], result["today"])
+    )
+    return {"brief": brief, "markdown": markdown(brief), "alternatives": alternatives}
 
 
 @app.post("/runs")

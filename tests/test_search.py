@@ -11,6 +11,41 @@ from scout.models import Plan, Request
 
 
 @pytest.mark.parametrize(
+    "city", ["banglore", "BLR", "Bengaluru, Karnataka, India", "Bangalore India"]
+)
+def test_bangalore_alias(city):
+    state = plan({"request": Request(role="AI Engineer", location=city)})
+    assert state["plan"].location == "Bangalore"
+    assert state["request"].currency == "INR"
+    assert state["request"].country == "in"
+
+
+def test_separate_related_listings(monkeypatch):
+    monkeypatch.delenv("ADZUNA_APP_ID", raising=False)
+    r = Request(role="AI Engineer", location="banglore", level="Junior", mode="Hybrid")
+    state = plan({"request": r})
+    row = {
+        "title": "Senior AI Engineer",
+        "location": {"name": "Bengaluru"},
+        "first_published": "2026-12-18",
+        "id": 1,
+        "absolute_url": "https://example.org/job",
+    }
+    rows = [
+        row,
+        dict(row, id=2, location={"name": "Bangalore, India"}),
+        dict(row, id=3, location={"name": "Hyderabad"}),
+        dict(row, id=4, title="Data Engineer"),
+    ]
+    monkeypatch.setattr(jobs, "_cache", {"stripe": (jobs.time.monotonic(), rows)})
+    found = jobs.other_openings(state["request"], state["plan"], date(2026, 12, 28))
+    assert len(found) == 1 and found[0]["title"] == "Senior AI Engineer"
+    assert not jobs.level_match("Junior", row["title"])
+    assert jobs.level_match("Junior", "Entry-level AI Engineer")
+    assert jobs.level_match("Junior", "Jr. AI Engineer")
+
+
+@pytest.mark.parametrize(
     "city", ["Hyderabad", "HYD", "hyderabad, Telangana, India", " Hyderabad India "]
 )
 def test_hyderabad(city):

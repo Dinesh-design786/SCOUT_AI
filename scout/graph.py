@@ -129,7 +129,7 @@ VARIANTS = {
 def plan(s):
     r = s["request"]
     city = normalize_city(r.location)
-    if city == "Hyderabad":
+    if city in ("Hyderabad", "Bangalore"):
         r = r.model_copy(update={"location": city, "country": "in"})
     titles = [r.role, *VARIANTS.get(r.role.lower(), [])]
     location = r.location[4:] if r.location.lower().startswith("all ") else r.location
@@ -141,8 +141,8 @@ def plan(s):
         "plan": Plan(titles=titles, location=location, days=30, target=10),
         "attempt": 0,
         "jobs": [],
-        "notes": ["Hyderabad resolved to Telangana, India."]
-        if city == "Hyderabad"
+        "notes": [f"Location resolved to {city}, India."]
+        if city in ("Hyderabad", "Bangalore")
         else [],
     }
 
