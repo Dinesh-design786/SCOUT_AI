@@ -101,7 +101,7 @@ flowchart TD
 | Malformed AI response handling & curated vocabulary fallback | ✅ Completed |
 | Rule-based search when keys are absent | ✅ Completed |
 | Railway deployment configuration | Included |
-| Long-term user preference memory | Pending |
+| Optional cross-run preferences | LangGraph InMemoryStore for the current browser and server session |
 
 ---
 
@@ -143,7 +143,9 @@ The demo accepts 20 new searches per rolling hour across the process, one active
 
 Job data sources:
 - **Ashby (default):** Works out of the box without credentials by querying public Ashby employer boards (cached for 30 minutes; skews toward US tech roles).
-- **Greenhouse (India):** Adds Stripe, Databricks, Okta, Rubrik, MongoDB, Twilio and Deliveroo alongside Ashby and Sarvam. Filters public job metadata before fetching descriptions for up to ten recent matches per board. Uses the first publication date and excludes unstructured pay from salary calculations. India searches recognize Bengaluru and Bangalore as the same city. Use the correct country selector.
+- **Greenhouse (India)** adds Stripe, Databricks, Okta, Rubrik, MongoDB, Twilio, Deliveroo, Waymo, Zscaler and New Relic. Scout filters metadata before fetching descriptions for up to ten recent matches per board. It uses the first publication date and excludes unstructured pay.
+- **SmartRecruiters (Hyderabad)** checks up to 100 postings per company at Experian, Sutherland, Freshworks and Bosch Group. Scout verifies the city, country, role, date and active status before including a listing. HYD and Hyderabad, Telangana resolve to Hyderabad, India.
+- **Remember search preferences** saves only level, work arrangement and currency. A random browser cookie identifies the preferences in a LangGraph InMemoryStore shared across runs. Uncheck the box to forget them. The server keeps up to 500 profiles. Restarts clear this store.
 - **Adzuna (optional):** Set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` from [Adzuna](https://developer.adzuna.com/) in `.env` for broader regional coverage (e.g., India, UK, US).
 
 ### Start the Server

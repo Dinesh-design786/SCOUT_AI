@@ -8,6 +8,17 @@ with sync_playwright() as pw:
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto("http://127.0.0.1:8765")
+    page.fill("[name=location]", "Hyderabad")
+    expect(page.locator("[name=country]")).to_have_value("in")
+    page.locator("#intake summary").click()
+    page.select_option("[name=currency]", "INR")
+    page.check("#remember")
+    expect(page.locator("#saved")).to_contain_text("Preferences saved")
+    page.reload()
+    expect(page.locator("#remember")).to_be_checked()
+    expect(page.locator("[name=currency]")).to_have_value("INR")
+    page.uncheck("#remember")
+    expect(page.locator("#saved")).to_contain_text("cleared")
     sample = page.request.get("http://127.0.0.1:8765/sample").json()
     jobs = sample["brief"]["evidence"]
     expect(page.locator(".opening a")).to_have_count(min(3, len(jobs)))

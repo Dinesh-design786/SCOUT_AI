@@ -331,6 +331,8 @@
               </select></label
             >
           </details>
+          <label><input id="remember" type="checkbox"> Remember search preferences</label>
+          <small id="saved" role="status">Save level, work arrangement and currency for future searches in this browser.</small>
           <label
             ><input name="review" type="checkbox" /> Review plan before
             search</label
@@ -413,7 +415,11 @@
     function showOpenings(jobs, sample, brief) {
       const panel = $("openings");
       if (!jobs.length) {
-        panel.textContent = "No matching listings in the selected boards. Check the country and city, or enable plan review to try another title.";
+        const failed=brief.run_notes.filter(note=>note.includes("unavailable"));
+        panel.textContent = "No matches on the boards searched. " +
+          (failed.length ? "Some sources were unavailable. See Run notes. " : "") +
+          (brief.request.mode || brief.request.level ? "Try clearing the seniority and work arrangement filters. " : "") +
+          "Check the city and country or review the search titles. This sample cannot rule out openings elsewhere.";
         return;
       }
       let expanded = false;
@@ -594,6 +600,33 @@
         $("status").textContent = "";
       }
     }
+    function syncCountry(input) {
+      const city = input.value.trim().toLowerCase().split(",")[0].trim();
+      if (["hyd","hyderabad","hyderabad telangana","bangalore","bengaluru","blr","chennai","pune","gurugram","gurgaon","delhi","mumbai","noida","kolkata","ahmedabad","kochi"].includes(city)) form.elements.country.value="in";
+      if (["san francisco","sf","new york","nyc","austin","seattle","california","texas"].includes(city)) form.elements.country.value="us";
+    }
+    form.elements.location.oninput = e => syncCountry(e.target);
+    const prefFields = ["level","mode","currency"];
+    let touched = false;
+    form.addEventListener("input", () => {touched=true;});
+    fetch("/preferences",{cache:"no-store"}).then(r=>r.json()).then(prefs=>{
+      if (!prefs || touched || generation) return;
+      for(const key of prefFields) form.elements[key].value=prefs[key];
+      $("remember").checked=true;
+      $("saved").textContent="Saved preferences loaded. Uncheck to forget.";
+      form.querySelector("details").open=true;
+    }).catch(()=>{});
+    async function savePreferences(){
+      const remember=$("remember").checked;
+      const data=Object.fromEntries(prefFields.map(k=>[k,form.elements[k].value]));
+      try {
+        const response=await fetch("/preferences",{method:remember?"PUT":"DELETE",headers:{"Content-Type":"application/json"},body:remember?JSON.stringify(data):undefined});
+        if(!response.ok)throw Error();
+        $("saved").textContent=remember?"Preferences saved for this server session.":"Saved preferences cleared.";
+      } catch { $("saved").textContent="Could not update saved preferences."; }
+    }
+    $("remember").onchange=savePreferences;
+    for(const key of prefFields) form.elements[key].onchange=()=>{if($("remember").checked)savePreferences()};
     form.onsubmit = (e) => {
       e.preventDefault();
       run({

@@ -2,9 +2,66 @@ from datetime import date
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
+import app
 from scout import jobs
+from scout.graph import plan
 from scout.models import Plan, Request
+
+
+@pytest.mark.parametrize(
+    "city", ["Hyderabad", "HYD", "hyderabad, Telangana, India", " Hyderabad India "]
+)
+def test_hyderabad(city):
+    state = plan({"request": Request(role="Data Analyst", location=city)})
+    assert state["plan"].location == "Hyderabad"
+    assert state["request"].country == "in"
+    assert state["request"].currency == "INR"
+
+
+def test_preferences():
+    a, b = TestClient(app.app), TestClient(app.app)
+    prefs = {"level": "Junior", "mode": "Hybrid", "currency": "INR"}
+    assert a.put("/preferences", json={**prefs, "role": "Private"}).status_code == 200
+    assert a.get("/preferences").json() == prefs
+    assert b.get("/preferences").json() is None
+    assert a.put("/preferences", json={"currency": "XYZ"}).status_code == 422
+    a.delete("/preferences")
+    assert a.get("/preferences").json() is None
+
+
+def test_smart_filters(monkeypatch):
+    row = {
+        "location": {"city": "Hyderabad", "country": "in"},
+        "name": "L3-Data Analyst",
+        "id": "1",
+        "releasedDate": "2026-12-18",
+    }
+    monkeypatch.setattr(
+        jobs,
+        "smart_list",
+        lambda *_: [
+            row,
+            dict(row, id="2", name="Data Engineer"),
+            dict(row, location={"city": "Mumbai", "country": "in"}),
+            dict(row, releasedDate="2025-12-01"),
+            dict(row, id="3"),
+        ],
+    )
+    monkeypatch.setattr(
+        jobs,
+        "smart_detail",
+        lambda name, id, w: ("https://example.org/1", "Python") if id == "1" else None,
+    )
+    found, _ = jobs.smart_jobs(
+        "Sutherland",
+        Request(country="in"),
+        Plan(titles=["Data Analyst"], location="Hyderabad", days=30, target=10),
+        ["Data Analyst"],
+        date(2026, 12, 28),
+    )
+    assert len(found) == 1 and found[0].text == "Python"
 
 
 @pytest.mark.parametrize(

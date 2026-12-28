@@ -11,7 +11,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send, interrupt
 
 from .analysis import extract, report
-from .jobs import CURRENCY, search, words
+from .jobs import CURRENCY, normalize_city, search, words
 from .models import Brief, Job, Plan, Request
 
 load_dotenv()
@@ -128,6 +128,9 @@ VARIANTS = {
 
 def plan(s):
     r = s["request"]
+    city = normalize_city(r.location)
+    if city == "Hyderabad":
+        r = r.model_copy(update={"location": city, "country": "in"})
     titles = [r.role, *VARIANTS.get(r.role.lower(), [])]
     location = r.location[4:] if r.location.lower().startswith("all ") else r.location
     location = {"sf": "San Francisco", "nyc": "New York", "blr": "Bangalore"}.get(
@@ -138,6 +141,9 @@ def plan(s):
         "plan": Plan(titles=titles, location=location, days=30, target=10),
         "attempt": 0,
         "jobs": [],
+        "notes": ["Hyderabad resolved to Telangana, India."]
+        if city == "Hyderabad"
+        else [],
     }
 
 
@@ -151,7 +157,7 @@ def review(s):
     }
 
 
-def build(model, provider=search):
+def build(model, provider=search, *, store=None):
     def fetch(s):
         p = s["plan"]
         step = s["attempt"]
@@ -251,4 +257,4 @@ def build(model, provider=search):
     g.add_edge("analyze", "write")
     g.add_edge("write", END)
     serializer = JsonPlusSerializer(allowed_msgpack_modules=[Request, Plan, Job, Brief])
-    return g.compile(checkpointer=MemorySaver(serde=serializer))
+    return g.compile(checkpointer=MemorySaver(serde=serializer), store=store)

@@ -21,7 +21,12 @@ INDIA_BOARDS = {
     "mongodb": "MongoDB",
     "twilio": "Twilio",
     "deliveroo": "Deliveroo",
+    "newrelic": "New Relic",
+    "zscaler": "Zscaler",
+    "waymo": "Waymo",
 }
+SMART = "https://api.smartrecruiters.com/v1/companies"
+SMART_BOARDS = ("Experian", "Sutherland", "Freshworks", "BoschGroup")
 GREENHOUSE = "https://boards-api.greenhouse.io/v1/boards"
 INDIAN_CITIES = {
     "bangalore",
@@ -71,6 +76,13 @@ def matches(query, value):
     return bool(words(query)) and (" " + " ".join(words(query)) + " ") in (
         " " + " ".join(words(value)) + " "
     )
+
+
+def normalize_city(value):
+    value = value.strip()
+    if re.fullmatch(r"(hyd|hyderabad)(?:[, ]+(?:telangana|ts|india|in))*", value, re.I):
+        return "Hyderabad"
+    return value
 
 
 def title_match(title, value):
@@ -146,6 +158,76 @@ def greenhouse(name, row, r):
     )
 
 
+@lru_cache(maxsize=32)
+def smart_list(name, window):
+    return get(
+        f"{SMART}/{name}/postings", {"city": "Hyderabad", "country": "in", "limit": 100}
+    )["content"]
+
+
+@lru_cache(maxsize=256)
+def smart_detail(name, identifier, window):
+    row = get(f"{SMART}/{name}/postings/{int(identifier)}", {})
+    if not row.get("active") or not row.get("postingUrl"):
+        return None
+    sections = row["jobAd"]["sections"]
+    html = " ".join(
+        sections.get(key, {}).get("text", "")
+        for key in ("jobDescription", "qualifications")
+    )
+    return row["postingUrl"], " ".join(unescape(re.sub("<[^>]*>", " ", html)).split())[
+        :24000
+    ]
+
+
+def smart_jobs(name, r, plan, queries, today):
+    results, notes = [], []
+    window = int(time.monotonic() // 1800)
+    for row in smart_list(name, window):
+        try:
+            location = row["location"]
+            if (
+                location.get("country", "").lower() != "in"
+                or normalize_city(location["city"]) != "Hyderabad"
+            ):
+                continue
+            if not any(title_match(q, row["name"]) for q in queries):
+                continue
+            if r.level and not title_match(r.level, row["name"]):
+                continue
+            if r.mode and not (
+                location.get(r.mode.lower())
+                or (
+                    r.mode == "OnSite"
+                    and location.get("remote") is False
+                    and location.get("hybrid") is False
+                )
+            ):
+                continue
+            posted = date.fromisoformat(row["releasedDate"][:10])
+            if not 0 <= (today - posted).days <= plan.days:
+                continue
+            detail = smart_detail(name, row["id"], window)
+            if detail:
+                link, description = detail
+                results.append(
+                    Job(
+                        id=f"sr-{name}-{row['id']}",
+                        title=row["name"],
+                        company=name,
+                        posted=posted,
+                        location="Hyderabad, India",
+                        link=link,
+                        source="SmartRecruiters",
+                        text=description,
+                        pay_note="No structured salary range",
+                    )
+                )
+        except (KeyError, TypeError, ValueError, AttributeError, httpx.HTTPError):
+            notes.append(f"{name}: skipped an incomplete or unavailable listing.")
+    return results, notes
+
+
 def ashby(name, row, r):
     if not row.get("isListed", True):
         return
@@ -216,6 +298,8 @@ def search(r, plan, title, today):
     sources = ["Adzuna"] if key and app else list(BOARDS)
     if r.country == "in" and "Adzuna" not in sources:
         sources.extend(["sarvam", *INDIA_BOARDS])
+        if normalize_city(plan.location) == "Hyderabad":
+            sources.extend(SMART_BOARDS)
     # Always widen the primary title too, even if the model picks a variant.
     queries = list(dict.fromkeys([plan.titles[0], title]))
 
@@ -223,6 +307,8 @@ def search(r, plan, title, today):
         results = []
         skipped = 0
         try:
+            if name in SMART_BOARDS:
+                return smart_jobs(name, r, plan, queries, today)
             rows = (
                 [
                     row

@@ -3,11 +3,13 @@ from collections import deque
 from pathlib import Path
 from threading import Lock
 from time import monotonic
+from typing import Annotated
 from uuid import UUID, uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Cookie, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from langgraph.store.memory import InMemoryStore
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
@@ -17,7 +19,8 @@ from scout.models import Brief, Request
 
 app = FastAPI(title="Scout")
 model = model_client()
-graph = build(model)
+preferences = InMemoryStore()
+graph = build(model, store=preferences)
 ROOT = Path(__file__).parent
 app.mount(
     "/walkthrough",
@@ -27,6 +30,56 @@ app.mount(
 gate = Lock()
 starts = deque()
 paused = {}
+PREF_NS = ("search_preferences",)
+pref_keys = deque()
+pref_lock = Lock()
+
+
+@app.get("/preferences")
+def read_preferences(
+    response: Response, scout_pref: Annotated[UUID | None, Cookie()] = None
+):
+    response.headers["Cache-Control"] = "private, no-store"
+    item = preferences.get(PREF_NS, str(scout_pref)) if scout_pref else None
+    return item.value if item else None
+
+
+@app.put("/preferences")
+def save_preferences(
+    request: Request,
+    response: Response,
+    scout_pref: Annotated[UUID | None, Cookie()] = None,
+):
+    with pref_lock:
+        key = str(scout_pref)
+        if key not in pref_keys:
+            key = str(uuid4())
+            if len(pref_keys) >= 500:
+                preferences.delete(PREF_NS, pref_keys.popleft())
+            pref_keys.append(key)
+        preferences.put(
+            PREF_NS, key, request.model_dump(include={"level", "mode", "currency"})
+        )
+    response.set_cookie(
+        "scout_pref",
+        key,
+        httponly=True,
+        samesite="strict",
+        secure=bool(os.getenv("RAILWAY_ENVIRONMENT_ID")),
+    )
+    return {"saved": True}
+
+
+@app.delete("/preferences")
+def forget_preferences(
+    response: Response, scout_pref: Annotated[UUID | None, Cookie()] = None
+):
+    with pref_lock:
+        if str(scout_pref) in pref_keys:
+            preferences.delete(PREF_NS, str(scout_pref))
+            pref_keys.remove(str(scout_pref))
+    response.delete_cookie("scout_pref")
+    return {"saved": False}
 
 
 @app.get("/health")
