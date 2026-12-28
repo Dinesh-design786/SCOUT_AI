@@ -2,6 +2,7 @@ import re
 from collections import Counter
 from statistics import median, quantiles
 
+from .jobs import title_match
 from .models import Advice, Brief, Extraction, Insight, Outlook
 
 TERMS = [
@@ -175,6 +176,7 @@ def report(s):
         map(clean_skills, s["analyzed"]), key=lambda j: (j.posted, j.id), reverse=True
     )
     n = len(jobs)
+    related = sum(not title_match(r.role, job.title) for job in jobs)
     paid = [j for j in jobs if j.annual is not None]
     recent = [j for j in jobs if (s["today"] - j.posted).days <= 14]
     employers = Counter(j.company for j in jobs)
@@ -255,6 +257,10 @@ def report(s):
     if n < s["plan"].target:
         notes.append(
             f"Below target of {s['plan'].target} after {s['attempt']} broadening rounds. Treat as directional."
+        )
+    if related:
+        notes.append(
+            f"Included {related} related-title results. Pay and skills cover the combined sample."
         )
     return Brief(
         request=r,

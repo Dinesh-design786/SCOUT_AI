@@ -10,6 +10,14 @@ with sync_playwright() as pw:
     page.goto("http://127.0.0.1:8765")
     sample = page.request.get("http://127.0.0.1:8765/sample").json()
     jobs = sample["brief"]["evidence"]
+    expect(page.locator(".opening a")).to_have_count(min(3, len(jobs)))
+    if len(jobs) > 3:
+        page.locator("#openings button").click()
+        expect(page.locator(".opening a")).to_have_count(len(jobs))
+        assert [a.get_attribute("href") for a in page.locator(".opening a").all()] == [
+            j["link"] for j in jobs
+        ]
+        page.locator("#openings button").click()
     paid = [j for j in jobs if j["annual"] is not None]
     comparison = page.locator("#comparison")
     if paid:

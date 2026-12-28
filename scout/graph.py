@@ -113,7 +113,13 @@ def clarify(s):
 
 VARIANTS = {
     "software engineer": ["Software Developer", "Backend Engineer"],
-    "data analyst": ["Analytics Analyst", "BI Analyst"],
+    "data analyst": ["BI Analyst", "Business Intelligence Analyst"],
+    "machine learning engineer": ["ML Engineer", "AI Engineer"],
+    "ai engineer": ["Applied AI Engineer", "Machine Learning Engineer"],
+    "ai enablement engineer": ["AI Solutions Engineer", "AI Engineer"],
+    "backend developer": ["Backend Engineer", "Software Engineer, Backend"],
+    "frontend developer": ["Frontend Engineer", "Software Engineer, Frontend"],
+    "full stack developer": ["Full Stack Engineer", "Fullstack Developer"],
     "product manager": ["Product Lead", "Product Owner"],
     "account executive": ["Sales Executive", "Sales Representative"],
     "security engineer": ["Security Specialist", "Cybersecurity Engineer"],
@@ -124,6 +130,9 @@ def plan(s):
     r = s["request"]
     titles = [r.role, *VARIANTS.get(r.role.lower(), [])]
     location = r.location[4:] if r.location.lower().startswith("all ") else r.location
+    location = {"sf": "San Francisco", "nyc": "New York", "blr": "Bangalore"}.get(
+        location.strip().lower(), location.strip()
+    )
     return {
         "request": r.model_copy(update={"currency": r.currency or CURRENCY[r.country]}),
         "plan": Plan(titles=titles, location=location, days=30, target=10),
@@ -159,7 +168,7 @@ def build(model, provider=search):
         if model:
             try:
                 reply = model.bind_tools([find_jobs]).invoke(
-                    f"Call find_jobs once for {s['request'].role} in {p.location}. Choose the most relevant title from {choices}. Round {step + 1}. Earlier attempts: {s.get('notes', [])[-4:]}. Prefer a new variant if useful."
+                    f"Call find_jobs once for {s['request'].role} in {p.location}. Choose the most relevant title from {choices}. Round {step + 1}. Earlier attempts: {s.get('notes', [])[-4:]}. The first title is always included. Prefer a new variant if useful."
                 )
                 for call in reply.tool_calls:
                     if (
@@ -174,9 +183,12 @@ def build(model, provider=search):
         rows, notes = find_jobs.invoke({"title": query})
         unique = {}
         seen = set()
-        for job in s["jobs"] + rows:
+        for job in sorted(s["jobs"] + rows, key=lambda item: item.posted, reverse=True):
+            location = job.location
+            if s["request"].country == "in":
+                location = location.removesuffix(", India")
             fingerprint = tuple(
-                " ".join(words(t)) for t in [job.company, job.title, job.location]
+                " ".join(words(t)) for t in [job.company, job.title, location]
             )
             if job.id not in unique and fingerprint not in seen:
                 unique[job.id] = job
@@ -196,7 +208,7 @@ def build(model, provider=search):
             "jobs": list(unique.values()),
             "notes": [
                 *notes,
-                f"{source} tool call {step + 1}: {query}, {p.location}, {p.days} days → {len(rows)} matches, {len(unique)} unique total.",
+                f"{source} tool call {step + 1}: {query}, {p.location}, {p.days} days → {len(rows)} found, {len(unique)} unique total.",
             ],
         }
 

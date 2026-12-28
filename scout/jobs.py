@@ -5,12 +5,37 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from functools import lru_cache
+from html import unescape
 
 import httpx
 
 from .models import Job
 
 BOARDS = ["openai", "notion", "ramp", "replit", "linear", "posthog"]
+INDIA_BOARDS = {
+    "stripe": "Stripe",
+    "databricks": "Databricks",
+    "okta": "Okta",
+    "rubrik": "Rubrik",
+    "mongodb": "MongoDB",
+    "twilio": "Twilio",
+    "deliveroo": "Deliveroo",
+}
+GREENHOUSE = "https://boards-api.greenhouse.io/v1/boards"
+INDIAN_CITIES = {
+    "bangalore",
+    "hyderabad",
+    "chennai",
+    "delhi",
+    "mumbai",
+    "pune",
+    "gurugram",
+    "noida",
+    "kolkata",
+    "ahmedabad",
+    "kochi",
+}
 COUNTRIES = {
     "us": "United States",
     "in": "India",
@@ -38,7 +63,7 @@ def salary(lo, hi, period, currency, wanted):
 def words(s):
     return re.findall(
         r"[a-z0-9#+]+",
-        s.lower().replace("bengaluru", "bangalore").replace("engineering", "engineer"),
+        s.lower().replace("bengaluru", "bangalore").replace("gurgaon", "gurugram"),
     )
 
 
@@ -46,6 +71,18 @@ def matches(query, value):
     return bool(words(query)) and (" " + " ".join(words(query)) + " ") in (
         " " + " ".join(words(value)) + " "
     )
+
+
+def title_match(title, value):
+    """Match phrases while keeping related but distinct occupations separate."""
+
+    def normalize(text):
+        text = re.sub(r"\b(front|back)[ -]end\b", r"\1end", text.lower())
+        text = re.sub(r"\bfull[ -]stack\b", "fullstack", text)
+        text = re.sub(r"\bsr\b", "senior", text)
+        return re.sub(r"\bjr\b", "junior", text)
+
+    return matches(normalize(title), normalize(value))
 
 
 def get(url, params):
@@ -71,12 +108,42 @@ _cache = {}
 def board(name):
     when, data = _cache.get(name, (0, None))
     if data is None or time.monotonic() - when > 1800:
-        data = get(
-            f"https://api.ashbyhq.com/posting-api/job-board/{name}",
-            {"includeCompensation": "true"},
-        )["jobs"]
+        data = (
+            get(f"{GREENHOUSE}/{name}/jobs", {})["jobs"]
+            if name in INDIA_BOARDS
+            else get(
+                f"https://api.ashbyhq.com/posting-api/job-board/{name}",
+                {"includeCompensation": "true"},
+            )["jobs"]
+        )
         _cache[name] = (time.monotonic(), data)
     return data
+
+
+@lru_cache(maxsize=256)
+def greenhouse_text(name, job_id, cache_window):
+    row = get(f"{GREENHOUSE}/{name}/jobs/{int(job_id)}", {})
+    return " ".join(unescape(re.sub("<[^>]*>", " ", unescape(row["content"]))).split())[
+        :24000
+    ]
+
+
+def greenhouse(name, row, r):
+    location = row["location"]["name"]
+    if r.country != "in" or not set(words(location)) & (INDIAN_CITIES | {"india"}):
+        return None
+    if r.mode and not matches(r.mode, location.replace("On-site", "OnSite")):
+        return None
+    return Job(
+        id=f"gh-{name}-{int(row['id'])}",
+        company=INDIA_BOARDS[name],
+        title=row["title"].strip(),
+        location=location,
+        posted=date.fromisoformat(row["first_published"][:10]),
+        link=row["absolute_url"],
+        source="Greenhouse",
+        pay_note="No structured salary range",
+    )
 
 
 def ashby(name, row, r):
@@ -146,34 +213,47 @@ def adzuna(row, r):
 def search(r, plan, title, today):
     key = os.getenv("ADZUNA_APP_KEY")
     app = os.getenv("ADZUNA_APP_ID")
-    sources = ["Adzuna"] if key and app else BOARDS
+    sources = ["Adzuna"] if key and app else list(BOARDS)
+    if r.country == "in" and "Adzuna" not in sources:
+        sources.extend(["sarvam", *INDIA_BOARDS])
+    # Always widen the primary title too, even if the model picks a variant.
+    queries = list(dict.fromkeys([plan.titles[0], title]))
 
     def collect(name):
         results = []
         skipped = 0
         try:
             rows = (
-                get(
-                    f"https://api.adzuna.com/v1/api/jobs/{r.country}/search/1",
-                    dict(
-                        app_id=app,
-                        app_key=key,
-                        what=title,
-                        where=plan.location,
-                        max_days_old=plan.days,
-                        results_per_page=50,
-                    ),
-                )["results"]
+                [
+                    row
+                    for query in queries
+                    for row in get(
+                        f"https://api.adzuna.com/v1/api/jobs/{r.country}/search/1",
+                        dict(
+                            app_id=app,
+                            app_key=key,
+                            what=query,
+                            where=plan.location,
+                            max_days_old=plan.days,
+                            results_per_page=50,
+                        ),
+                    )["results"]
+                ]
                 if name == "Adzuna"
                 else board(name)
             )
             for row in rows:
                 try:
-                    if not matches(title, row["title"]) or (
-                        r.level and not matches(r.level, row["title"])
+                    if not any(title_match(q, row["title"]) for q in queries) or (
+                        r.level and not title_match(r.level, row["title"])
                     ):
                         continue
-                    job = adzuna(row, r) if name == "Adzuna" else ashby(name, row, r)
+                    if name in INDIA_BOARDS:
+                        job = greenhouse(name, row, r)
+                    else:
+                        job = (
+                            adzuna(row, r) if name == "Adzuna" else ashby(name, row, r)
+                        )
                     if (
                         job
                         and matches(plan.location, job.location)
@@ -182,7 +262,22 @@ def search(r, plan, title, today):
                         results.append(job)
                 except (ValueError, TypeError, KeyError, AttributeError):
                     skipped += 1
-            return results, (
+            errors = []
+            if name in INDIA_BOARDS:
+                results.sort(key=lambda j: j.posted, reverse=True)
+                if len(results) > 10:
+                    errors.append(f"{name}: retained the 10 newest matches.")
+                    results = results[:10]
+                for job in results:
+                    try:
+                        job.text = greenhouse_text(
+                            name, job.id.split("-")[-1], int(time.monotonic() // 1800)
+                        )
+                    except (httpx.HTTPError, ValueError, TypeError, KeyError):
+                        errors.append(
+                            f"{name}: some descriptions unavailable. Skill coverage is partial."
+                        )
+            return results, errors + (
                 [f"{name}: skipped {skipped} malformed rows"] if skipped else []
             )
         except Exception as e:
@@ -192,6 +287,8 @@ def search(r, plan, title, today):
 
     jobs = []
     notes = ["Sources: " + ", ".join(sources)]
+    if len(queries) > 1:
+        notes.append(f"Checked both {queries[0]} and {title} over {plan.days} days.")
     with ThreadPoolExecutor(4) as pool:
         for found, errors in pool.map(collect, sources):
             jobs.extend(found)
