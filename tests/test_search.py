@@ -10,6 +10,23 @@ from scout.graph import plan
 from scout.models import Plan, Request
 
 
+def test_junior_hybrid_signals():
+    from types import SimpleNamespace
+
+    assert jobs.level_match("Junior", "AI Engineer", "entry_level")
+    assert jobs.level_match("Junior", "ML Engineer I")
+    assert not jobs.level_match("Junior", "ML Engineer II")
+    assert not jobs.level_match("Junior", "Senior AI Engineer", "entry_level")
+    assert jobs.title_match("AI Engineer", "Artificial Intelligence Engineer")
+    assert jobs.title_match("Machine Learning Engineer", "ML Engineer")
+    assert jobs.hybrid_evidence(
+        SimpleNamespace(location="Bangalore", text="Work model: Hybrid")
+    )
+    assert not jobs.hybrid_evidence(
+        SimpleNamespace(location="Hyderabad", text="Building hybrid cloud systems")
+    )
+
+
 def test_lever_location_mode_and_payload(monkeypatch):
     row = {
         "id": "abc",

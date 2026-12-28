@@ -143,9 +143,9 @@ The demo accepts 20 new searches per rolling hour across the process, one active
 
 Job data sources:
 - **Ashby (default):** Works out of the box without credentials by querying public Ashby employer boards (cached for 30 minutes; skews toward US tech roles).
-- **Greenhouse (India)** checks 20 boards including Stripe, Databricks, Okta, Rubrik, MongoDB, GitLab, ZoomInfo and Samsara. Scout filters metadata before fetching descriptions for up to ten recent matches per board. It uses the first publication date and excludes unstructured pay.
-- **SmartRecruiters (India)** checks up to 100 postings per company for the selected location at Experian, Sutherland, Freshworks, Western Digital and Bosch Group. Scout verifies location, role, date and active status before including a listing.
-- **Lever (India)** checks public postings at Paytm, Meesho and Saviynt. The creation date is used as a proxy for publication. Only confirmed country matches are included.
+- **Greenhouse (India)** checks 25 boards including Stripe, Databricks, Okta, Rubrik, MongoDB, GitLab, ZoomInfo and Samsara. Scout filters metadata before fetching descriptions for up to ten recent matches per board. It uses the first publication date and excludes unstructured pay.
+- **SmartRecruiters (India)** checks up to 100 postings per company for the selected location at Experian, Sutherland, Freshworks, Western Digital Bosch Group, Hitachi Solutions, Eurofins, Syngenta Group, Endava, Version 1 and Intuitive. Scout verifies location, role, date and active status before including a listing.
+- **Lever (India)** checks public postings at Paytm, Meesho, Saviynt, Dun & Bradstreet, Beghou Consulting and Cyara. The creation date is used as a proxy for publication. Only confirmed country matches are included.
 - **External discovery** opens role and location searches on LinkedIn, Indeed and Google Jobs. These links send the search terms to the selected site when clicked. External results are excluded from Scout's counts and exports. The matching jobs section displays the contribution of each direct source after deduplication.
 - **Remember search preferences** saves only level, work arrangement and currency. A random browser cookie identifies the preferences in a LangGraph InMemoryStore shared across runs. Uncheck the box to forget them. The server keeps up to 500 profiles. Restarts clear this store.
 - **Adzuna (optional):** Set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` from [Adzuna](https://developer.adzuna.com/) in `.env` for broader regional coverage (e.g., India, UK, US).

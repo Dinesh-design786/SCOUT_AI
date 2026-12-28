@@ -8,12 +8,51 @@ from langgraph.types import Command
 
 import app
 from scout.analysis import extract, markdown
-from scout.graph import build
+from scout.graph import build, select_title
 from scout.jobs import salary, search
 from scout.models import Extraction, Job, Plan, Request
 
 CONFIG = {"configurable": {"thread_id": "test"}}
 CLEAR = Request(role="Data Analyst", location="Bangalore", country="in")
+
+
+def test_selection_retries_invalid_title():
+    replies = iter(["Sales Manager", "  DATA analyst "])
+
+    def respond(prompt):
+        return SimpleNamespace(
+            tool_calls=[{"name": "find_jobs", "args": {"title": next(replies)}}]
+        )
+
+    model = SimpleNamespace(
+        bind_tools=lambda tools, tool_choice: SimpleNamespace(invoke=respond)
+    )
+    title, notes = select_title(
+        model,
+        SimpleNamespace(name="find_jobs"),
+        ["Data Analyst"],
+        CLEAR,
+        "Bangalore",
+        0,
+    )
+    assert title == "Data Analyst" and "unapproved" in notes[0]
+
+
+def test_selection_quota_error_is_sanitized():
+    def fail(*args, **kwargs):
+        error = RuntimeError("private information")
+        error.status_code = 429
+        raise error
+
+    title, notes = select_title(
+        SimpleNamespace(bind_tools=fail), None, ["Data Analyst"], CLEAR, "Bangalore", 0
+    )
+    assert (
+        title is None
+        and len(notes) == 1
+        and "429" in notes[0]
+        and "private" not in notes[0]
+    )
 
 
 def rows(n):
@@ -34,7 +73,8 @@ def rows(n):
 
 
 class Model:
-    def bind_tools(self, tools):
+    def bind_tools(self, tools, *, tool_choice):
+        assert tool_choice == "required"
         assert tools[0].name == "find_jobs"
         return SimpleNamespace(
             invoke=lambda _: SimpleNamespace(

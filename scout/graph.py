@@ -1,5 +1,6 @@
 import operator
 import os
+import time
 from datetime import date
 from typing import Annotated, TypedDict
 
@@ -157,6 +158,41 @@ def review(s):
     }
 
 
+def select_title(model, tool, choices, request, location, step):
+    """Retry selection only. Never repeat an employer fetch on a model error."""
+    if model is None:
+        return None, []
+    allowed = {" ".join(t.casefold().split()): t for t in choices}
+    prompt = (
+        f"Call find_jobs exactly once. Role: {request.role!r}. City: {location!r}. "
+        f"Copy one title exactly from {choices!r}. Search round {step + 1}. "
+        "The first title is automatically included. Prefer the last relevant variant."
+    )
+    notes = []
+    for attempt in range(2):
+        try:
+            bound = model.bind_tools([tool], tool_choice="required")
+            reply = bound.invoke(prompt)
+            for call in reply.tool_calls:
+                value = call.get("args", {}).get("title")
+                if call.get("name") == tool.name and isinstance(value, str):
+                    match = allowed.get(" ".join(value.casefold().split()))
+                    if match:
+                        return match, notes
+            reason = "missing or unapproved tool call"
+            prompt += " Return the requested tool call only, using an approved title."
+        except Exception as exc:
+            status = getattr(exc, "status_code", None)
+            reason = f"HTTP {status}" if isinstance(status, int) else type(exc).__name__
+            if status in (400, 401, 403, 404, 422, 429):
+                notes.append(f"Round {step + 1}: tool selection stopped ({reason}).")
+                break
+            if not attempt:
+                time.sleep(0.5)
+        notes.append(f"Round {step + 1}, selection {attempt + 1}: {reason}.")
+    return None, notes
+
+
 def build(model, provider=search, *, store=None):
     def fetch(s):
         p = s["plan"]
@@ -170,23 +206,12 @@ def build(model, provider=search, *, store=None):
                 raise ValueError("Unapproved query")
             return provider(s["request"], p, title, s["today"])
 
-        selected = None
-        if model:
-            try:
-                reply = model.bind_tools([find_jobs]).invoke(
-                    f"Call find_jobs once for {s['request'].role} in {p.location}. Choose the most relevant title from {choices}. Round {step + 1}. Earlier attempts: {s.get('notes', [])[-4:]}. The first title is always included. Prefer a new variant if useful."
-                )
-                for call in reply.tool_calls:
-                    if (
-                        call["name"] == find_jobs.name
-                        and call["args"].get("title") in choices
-                    ):
-                        selected = call["args"]["title"]
-                        break
-            except Exception:
-                pass
+        selected, diagnostics = select_title(
+            model, find_jobs, choices, s["request"], p.location, step
+        )
         query = selected or choices[-1]
         rows, notes = find_jobs.invoke({"title": query})
+        notes = [*notes, *diagnostics]
         unique = {}
         seen = set()
         for job in sorted(s["jobs"] + rows, key=lambda item: item.posted, reverse=True):

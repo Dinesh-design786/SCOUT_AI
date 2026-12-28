@@ -14,6 +14,11 @@ from .models import Job
 
 BOARDS = ["openai", "notion", "ramp", "replit", "linear", "posthog"]
 INDIA_BOARDS = {
+    "purestorage": "Pure Storage",
+    "gleanwork": "Glean",
+    "sigmoid": "Sigmoid",
+    "globalhealthcareexchangeinc": "Global Healthcare Exchange",
+    "turing": "Turing",
     "coinbase": "Coinbase",
     "elastic": "Elastic",
     "gitlab": "GitLab",
@@ -36,8 +41,27 @@ INDIA_BOARDS = {
     "waymo": "Waymo",
 }
 SMART = "https://api.smartrecruiters.com/v1/companies"
-SMART_BOARDS = ("Experian", "Sutherland", "Freshworks", "BoschGroup", "WesternDigital")
-LEVER = {"paytm": "Paytm", "meesho": "Meesho", "saviynt": "Saviynt"}
+SMART_BOARDS = (
+    "Experian",
+    "Sutherland",
+    "Freshworks",
+    "BoschGroup",
+    "WesternDigital",
+    "HitachiSolutions",
+    "Eurofins",
+    "SyngentaGroup",
+    "Endava",
+    "Version1",
+    "Intuitive",
+)
+LEVER = {
+    "paytm": "Paytm",
+    "meesho": "Meesho",
+    "saviynt": "Saviynt",
+    "dnb": "Dun & Bradstreet",
+    "beghouconsulting": "Beghou Consulting",
+    "cyara": "Cyara",
+}
 GREENHOUSE = "https://boards-api.greenhouse.io/v1/boards"
 INDIAN_CITIES = {
     "bangalore",
@@ -102,12 +126,31 @@ def normalize_city(value):
     return value
 
 
-def level_match(level, title):
+def level_match(level, title, experience=""):
     if not level:
         return True
     if level == "Junior":
-        if any(title_match(t, title) for t in ("Senior", "Staff", "Lead", "Principal")):
+        if any(
+            title_match(t, title)
+            for t in (
+                "Senior",
+                "Staff",
+                "Lead",
+                "Principal",
+                "Manager",
+                "Director",
+                "Architect",
+            )
+        ):
             return False
+        if experience.lower() in ("entry_level", "entry level", "graduate"):
+            return True
+        if re.search(
+            r"\b(?:ai|ml|machine learning|artificial intelligence) engineer (?:i|1)\b",
+            title,
+            re.I,
+        ):
+            return True
         return any(
             title_match(t, title)
             for t in (
@@ -186,6 +229,8 @@ def title_match(title, value):
     """Match phrases while keeping related but distinct occupations separate."""
 
     def normalize(text):
+        text = re.sub(r"\bartificial intelligence\b", "ai", text, flags=re.I)
+        text = re.sub(r"\bml engineer\b", "machine learning engineer", text, flags=re.I)
         text = re.sub(r"\b(front|back)[ -]end\b", r"\1end", text.lower())
         text = re.sub(r"\bfull[ -]stack\b", "fullstack", text)
         text = re.sub(r"\bsr\b", "senior", text)
@@ -277,7 +322,11 @@ def greenhouse(name, row, r):
     location = row["location"]["name"]
     if r.country != "in" or not set(words(location)) & (INDIAN_CITIES | {"india"}):
         return None
-    if r.mode and not matches(r.mode, location.replace("On-site", "OnSite")):
+    if (
+        r.mode
+        and r.mode != "Hybrid"
+        and not matches(r.mode, location.replace("On-site", "OnSite"))
+    ):
         return None
     return Job(
         id=f"gh-{name}-{int(row['id'])}",
@@ -288,6 +337,18 @@ def greenhouse(name, row, r):
         link=row["absolute_url"],
         source="Greenhouse",
         pay_note="No structured salary range",
+    )
+
+
+def hybrid_evidence(job):
+    if matches("hybrid", job.location):
+        return True
+    return bool(
+        re.search(
+            r"\b(?:work(?:place|ing)? (?:type|model|arrangement|mode)|location)\s*[:\-]\s*hybrid\b|\b(?:this role is|this position is|we offer|we follow) (?:a )?hybrid (?:work|role|position|schedule|model)",
+            job.text,
+            re.I,
+        )
     )
 
 
@@ -327,7 +388,9 @@ def smart_jobs(name, r, plan, queries, today):
                 continue
             if not any(title_match(q, row["name"]) for q in queries):
                 continue
-            if not level_match(r.level, row["name"]):
+            if not level_match(
+                r.level, row["name"], (row.get("experienceLevel") or {}).get("id", "")
+            ):
                 continue
             if r.mode and not (
                 location.get(r.mode.lower())
@@ -494,6 +557,8 @@ def search(r, plan, title, today):
                         errors.append(
                             f"{name}: some descriptions unavailable. Skill coverage is partial."
                         )
+                if r.mode == "Hybrid":
+                    results = [job for job in results if hybrid_evidence(job)]
             return results, errors + (
                 [f"{name}: skipped {skipped} malformed rows"] if skipped else []
             )
