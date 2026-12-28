@@ -8,6 +8,8 @@ Scout turns a hiring role and location into an evidence-backed talent market bri
 
 [Clear example](samples/clear/brief.md) · [Clarification example](samples/ambiguous/brief.md) · [Technical design](DESIGN.md) · [Walkthrough guide](DEMO.md)
 
+[Watch the Gemini walkthrough](https://scout-talent-market-production.up.railway.app/walkthrough/) · [Engineering walkthrough](ENGINEERING.md)
+
 ---
 
 ## 1. What Does This Project Do?
@@ -81,6 +83,7 @@ flowchart TD
 | Google Gemini | Hosted tool calling and structured skill extraction |
 | OpenAI | Alternative hosted model |
 | Ashby API | Real public job postings (default source) |
+| Greenhouse Job Board API | Additional employer listings for India |
 | Adzuna API | Optional broader regional job searches |
 | HTML, CSS, JavaScript | Interactive frontend web interface |
 | Pytest & Ruff | Automated testing, linting, and formatting |
@@ -140,6 +143,7 @@ The demo accepts 20 new searches per rolling hour across the process, one active
 
 Job data sources:
 - **Ashby (default):** Works out of the box without credentials by querying public Ashby employer boards (cached for 30 minutes; skews toward US tech roles).
+- **Greenhouse (India):** Adds Stripe, Databricks, Okta, Rubrik, MongoDB, Twilio and Deliveroo alongside Ashby and Sarvam. Filters public job metadata before fetching descriptions for up to ten recent matches per board. Uses the first publication date and excludes unstructured pay from salary calculations. India searches recognize Bengaluru and Bangalore as the same city. Use the correct country selector.
 - **Adzuna (optional):** Set `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` from [Adzuna](https://developer.adzuna.com/) in `.env` for broader regional coverage (e.g., India, UK, US).
 
 ### Start the Server
@@ -157,6 +161,7 @@ Windows users can also double-click `Start-Scout.cmd` after setup. Open [http://
 1. **Clear request:** Run `Product Manager` in `San Francisco, United States` with plan review off to go straight through to a brief.
 2. **Clarification pause:** Enter `Engineer` and `California`, respond with `not sure` for role and `San Francisco` for city to see only the unresolved question return, then enter `Security Engineer`.
 3. **Plan approval pause:** Enable plan review on a new request to inspect or edit proposed job titles before searching.
+4. **India search:** Try Software Engineer in Bangalore with India selected. Open a result under Matching jobs to inspect the employer posting. Compare the title, location and date to the search plan. Keep just the primary title in plan review for a strict search.
 
 ---
 
